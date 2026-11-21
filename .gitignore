@@ -1,0 +1,47 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# production
+/build
+
+# env / secrets (Session Vault tokens live in the DB, never on disk)
+.env
+.env.*
+!.env.example
+
+# local sqlite database (libsql) + drizzle journal artifacts
+/data/
+*.db
+*.db-shm
+*.db-wal
+
+# misc
+.DS_Store
+*.pem
+*.log
+npm-debug.log*
+
+# typescript
+*.tsbuildinfo
+
+# legacy v0.4 leftovers (recoverable on the `legacy-v0.4` branch)
+/engine/
+/web/
+
+dollarplan/node_modules/
+dollarplan/.next/
+output/
+tmp-*/
+*.db
+lpp-*.txt
+lpp-*.json
+
+# Local auction scrape dumps (can embed third-party browser API keys)
+scripts/alderfer*
