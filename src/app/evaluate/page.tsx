@@ -151,7 +151,7 @@ export default function DeskPage() {
 
   async function lookupCatalogUpc(upc: string) {
     const clean = upc.trim();
-    if (clean.replace(/\D/g, "").length < 8) return;
+    if (clean.length < 4) return;
     try {
       const res = await fetch(`/api/catalogs/lookup?upc=${encodeURIComponent(clean)}`);
       const j = (await res.json()) as {
@@ -161,7 +161,7 @@ export default function DeskPage() {
         caliber?: string;
         mpn?: string;
       };
-      if (!j.found) return;
+      if (!j.found) { setError(`No catalog match for "${clean}" — select Make/Model below.`); return; } setError(null);
       setForm((f) => ({
         ...f,
         manufacturer: j.manufacturer || f.manufacturer,
@@ -564,7 +564,7 @@ export default function DeskPage() {
           <div>
             <h2 className="text-sm font-semibold text-desk-text">1. What is the gun?</h2>
             <p className="mt-0.5 text-[11px] text-desk-muted">
-              Type Make / Model / Caliber. Max Bid still needs OA solds (catalog pick or auto-resolve).
+              Type Make / Model / Caliber. Select Make, Model, and Caliber to run pricing.
             </p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -993,7 +993,7 @@ export default function DeskPage() {
           {data.webComps?.source === "insufficient" && (
             <div className="panel space-y-2 border-desk-warn/40 bg-desk-warn/5">
               <p className="text-sm text-desk-text">
-                No OA solds and web confidence is too low for Max Bid. Enrich pulls street prices into local SQLite
+                Insufficient verified comps for automated pricing. Enrich pulls current market listings
                 (Tavily drip).
               </p>
               <div className="flex flex-wrap gap-2">

@@ -47,7 +47,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [defaults, setDefaults] = useState<DeskDealerDefaults>(defaultDealerDefaults);
 
-  const [savedFlash,setSavedFlash]=useState(false),[role,setRole]=useState<"admin"|"pro"|"user">("admin"),[pendingTi,setPendingTi]=useState(0);useEffect(()=>{fetch("/api/auth/status").then(r=>r.json()).then(d=>{if(d?.role==="user"||d?.role==="pro")setRole(d.role);else{setRole("admin");fetch("/api/trade-in/requests").then(r=>r.json()).then(x=>{if(Array.isArray(x?.items))setPendingTi(x.items.filter((i:{status?:string})=>i.status==="submitted").length);}).catch(()=>{});}}).catch(()=>{});},[pathname]);
+  const [savedFlash,setSavedFlash]=useState(false),[role,setRole]=useState<"admin"|"pro"|"user">("admin"),[meName,setMeName]=useState(""),[pendingTi,setPendingTi]=useState(0);useEffect(()=>{fetch("/api/auth/status").then(r=>r.json()).then(d=>{if(d?.user?.name)setMeName(d.user.name);if(d?.role==="user"||d?.role==="pro")setRole(d.role);else{setRole("admin");fetch("/api/trade-in/requests").then(r=>r.json()).then(x=>{if(Array.isArray(x?.items))setPendingTi(x.items.filter((i:{status?:string})=>i.status==="submitted").length);}).catch(()=>{});}}).catch(()=>{});},[pathname]);
 
   useEffect(() => { setDefaults(loadDealerDefaults()); }, []);
 
@@ -86,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           </div>
 
-          <div className="flex items-center gap-2">{role==="admin"&&<button type="button" onClick={()=>setOpen(true)} className="rounded-md border border-desk-border bg-desk-panel2 px-3 py-1.5 text-xs font-medium text-desk-text hover:border-desk-accent">Settings</button>}<button type="button" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});window.location.href="/login";}} className="rounded-md border border-desk-border px-2.5 py-1.5 text-xs text-desk-muted hover:text-desk-text">Sign Out</button></div>
+          <div className="flex items-center gap-2"><Link href="/profile" className="flex items-center gap-1.5 rounded-md border border-desk-border bg-desk-panel2 px-2.5 py-1.5 text-xs text-desk-text hover:border-desk-accent"><span>{meName||"Account"}</span><span className="rounded bg-desk-accent/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-desk-accent">{role==="admin"?"Admin":role==="pro"?"Pro":"Free · Upgrade"}</span></Link>{role==="admin"&&<button type="button" onClick={()=>setOpen(true)} className="rounded-md border border-desk-border bg-desk-panel2 px-3 py-1.5 text-xs font-medium text-desk-text hover:border-desk-accent">Settings</button>}<button type="button" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});window.location.href="/login";}} className="rounded-md border border-desk-border px-2.5 py-1.5 text-xs text-desk-muted hover:text-desk-text">Sign Out</button></div>
 
         </div>
 

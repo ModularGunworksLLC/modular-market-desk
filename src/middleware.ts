@@ -5,7 +5,7 @@ import { DESK_AUTH_COOKIE, DESK_USER_COOKIE, deskAuthEnabled, getDeskAuthContext
 
 const PUB = ["/login","/trade-in","/api/auth","/api/trade-in/estimate","/api/trade-in/identify","/api/trade-in/submit","/vendor","/manifest.webmanifest","/sw.js","/icon-192","/icon-512","/apple-icon"];
 
-const USER_OK = ["/evaluate","/trade-in/batch","/api/evaluate","/api/catalogs","/api/identify","/api/oa","/api/upc","/api/stolen","/api/trade-in/batch"];
+const USER_OK = ["/evaluate","/profile","/trade-in/batch","/api/evaluate","/api/catalogs","/api/identify","/api/oa","/api/upc","/api/stolen","/api/trade-in/batch"];
 
 export async function middleware(req: NextRequest) {
 

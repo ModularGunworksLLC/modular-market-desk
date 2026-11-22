@@ -162,17 +162,12 @@ export function MarketsDashboard() {
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Markets</h1>
           <p className="text-xs text-desk-muted">
-            OA sold seasonality &amp; liquidity — local bank only
+            Market seasonality, demand &amp; liquidity trends
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           
-          <Link
-            href="/import"
-            className="rounded-md border border-desk-border bg-desk-panel2 px-3 py-1.5 text-xs font-medium text-desk-text hover:border-desk-accent"
-          >
-            Run OA sync
-          </Link>
+          
         </div>
       </div>
 
@@ -214,7 +209,7 @@ export function MarketsDashboard() {
       {cov && (
         <section className="panel mb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-desk-muted">OA coverage</h2>
+            <h2 className="text-sm font-semibold text-desk-muted">Market coverage</h2>
             {loading && <span className="text-[10px] text-desk-muted">Refreshing…</span>}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
