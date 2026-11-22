@@ -5,18 +5,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { FormEvent, Suspense, useState } from "react";
 
-
-
 function LoginForm() {
 
   const sp = useSearchParams(), router = useRouter(), next = sp.get("next") || "/";
 
   const [tab, setTab] = useState<"login" | "request" | "master">(sp.get("master") === "1" ? "master" : "login");
 
-  const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [name, setName] = useState(""), [phone, setPhone] = useState(""), [secret, setSecret] = useState("");
+  const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [firstName, setFirstName] = useState(""), [lastName, setLastName] = useState(""), [phone, setPhone] = useState(""), [company, setCompany] = useState(""), [secret, setSecret] = useState("");
 
   const [msg, setMsg] = useState<string | null>(null), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
-
 
 
   async function submit(e: FormEvent) {
@@ -27,7 +24,7 @@ function LoginForm() {
 
       const url = tab === "request" ? "/api/auth/request-access" : "/api/auth/login";
 
-      const body = tab === "request" ? { name, email, phone, password } : tab === "master" ? { secret } : { email, password };
+      const body = tab === "request" ? { firstName, lastName, email, phone, company, password } : tab === "master" ? { secret } : { email, password };
 
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -44,7 +41,6 @@ function LoginForm() {
   }
 
 
-
   return (<main className="mx-auto flex min-h-[75vh] max-w-md flex-col justify-center px-4">
 
     <h1 className="font-mono text-2xl font-semibold text-desk-text">Modular Gunworks Desk</h1>
@@ -55,11 +51,11 @@ function LoginForm() {
 
     </div>)}
 
-    <form onSubmit={submit} autoComplete="off" className="mt-4 space-y-3 rounded-lg border border-desk-border bg-desk-panel p-4">
+    <form onSubmit={submit} className="mt-4 space-y-3 rounded-lg border border-desk-border bg-desk-panel p-4">
 
-      {tab === "request" && <><input required name="reg-name" autoComplete="off" placeholder="Full name *" value={name} onChange={(e) => setName(e.target.value)} className="field-input" /><input name="reg-phone" autoComplete="off" placeholder="Phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} className="field-input" /></>}
+      {tab === "request" && <><div className="grid grid-cols-2 gap-2"><input required placeholder="First name *" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="field-input" /><input required placeholder="Last name *" value={lastName} onChange={(e) => setLastName(e.target.value)} className="field-input" /></div><input placeholder="Phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} className="field-input" /><input placeholder="Company / FFL (optional)" value={company} onChange={(e) => setCompany(e.target.value)} className="field-input" /></>}
 
-      {tab !== "master" ? <><input required type={tab === "request" ? "email" : "text"} name="desk-login" autoComplete="off" placeholder={tab === "request" ? "Email *" : "Email or username *"} value={email} onChange={(e) => setEmail(e.target.value)} className="field-input" /><input required type="password" name="desk-pass" autoComplete="new-password" placeholder="Password (6+ chars) *" value={password} onChange={(e) => setPassword(e.target.value)} className="field-input" /></> : <input required type="password" name="desk-secret" autoComplete="off" placeholder="Master desk key" value={secret} onChange={(e) => setSecret(e.target.value)} className="field-input font-mono" />}
+      {tab !== "master" ? <><input required type="email" name="email" placeholder="Email *" value={email} onChange={(e) => setEmail(e.target.value)} className="field-input" /><input required type="password" name="password" placeholder="Password (6+ chars) *" value={password} onChange={(e) => setPassword(e.target.value)} className="field-input" /></> : <input required type="password" placeholder="Master desk key" value={secret} onChange={(e) => setSecret(e.target.value)} className="field-input font-mono" />}
 
       {err && <p className="text-xs text-desk-nogo">{err}</p>}
 
@@ -69,15 +65,7 @@ function LoginForm() {
 
     </form>
 
-    <div className="mt-3 text-center">
-
-      <button type="button" onClick={() => { setTab(tab === "master" ? "login" : "master"); setErr(null); }} className="text-[11px] text-desk-muted/70 hover:text-desk-text">
-
-        {tab === "master" ? "← Back to account sign-in" : "Staff / master key sign-in"}
-
-      </button>
-
-    </div>
+    <div className="mt-3 text-center"><button type="button" onClick={() => { setTab(tab === "master" ? "login" : "master"); setErr(null); }} className="text-[11px] text-desk-muted/70 hover:text-desk-text">{tab === "master" ? "← Back to account sign-in" : "Staff / master key sign-in"}</button></div>
 
   </main>);
 
