@@ -1,55 +1,36 @@
-import { cookies, headers } from "next/headers";
-import { DESK_AUTH_COOKIE, DESK_USER_COOKIE, getDeskAuthContext } from "@/lib/desk-auth";
-/**
- * GET /api/catalogs/lookup?upc=
- * Prefill desk identity fields from any uploaded distributor catalog row.
- */
 
-import { eq } from "drizzle-orm";
+import { cookies, headers } from "next/headers";
+
+import { eq, like, or } from "drizzle-orm";
+
 import { NextResponse } from "next/server";
 
+import { DESK_AUTH_COOKIE, DESK_USER_COOKIE, getDeskAuthContext } from "@/lib/desk-auth";
+
 import { db } from "@/lib/db";
+
 import { catalogItems } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 
-function cleanUpc(raw: string): string {
-  return raw.trim().replace(/^#+|#+$/g, "");
-}
 
-function inferMpn(row: {
-  sku: string | null;
-  description: string | null;
-}): string {
-  const sku = row.sku?.trim() ?? "";
-  if (/^\d{4,6}$/.test(sku)) return sku;
-  const desc = row.description ?? "";
-  const mfg = desc.match(/\b(?:mfg\s*mdl|model\s*#?|item\s*#)\s*#?\s*(\d{4,6})\b/i);
-  if (mfg?.[1]) return mfg[1];
-  return "";
-}
+export async function GET(request: Request): Promise<NextResponse> {
 
-export async function GET(request: Request): Promise<NextResponse> { const __c=await cookies(),__h=await headers(),__ctx=await getDeskAuthContext({cookieToken:__c.get(DESK_AUTH_COOKIE)?.value,userCookie:__c.get(DESK_USER_COOKIE)?.value,authorizationHeader:__h.get("authorization")});
-  const upc = cleanUpc(new URL(request.url).searchParams.get("upc") ?? "");
-  if (!upc) {
-    return NextResponse.json({ error: "upc query param required" }, { status: 400 });
-  }
+  const c = await cookies(), h = await headers();
 
-  const rows = await db.select().from(catalogItems).where(eq(catalogItems.upc, upc)).limit(10);
-  if (!rows.length) {
-    return NextResponse.json({ found: false, upc });
-  }
+  const ctx = await getDeskAuthContext({ cookieToken: c.get(DESK_AUTH_COOKIE)?.value, userCookie: c.get(DESK_USER_COOKIE)?.value, authorizationHeader: h.get("authorization") });
+
+  const q = (new URL(request.url).searchParams.get("upc") ?? "").trim().replace(/^#+|#+$/g, "");
+
+  if (q.length < 4) return NextResponse.json({ error: "Enter at least 4 characters" }, { status: 400 });
+
+  const rows = await db.select().from(catalogItems).where(or(eq(catalogItems.upc, q), eq(catalogItems.sku, q), like(catalogItems.sku, `%${q}`), like(catalogItems.description, `%${q}%`))).limit(10);
+
+  if (!rows.length) return NextResponse.json({ found: false, upc: q });
 
   const row = rows.sort((a, b) => Number(a.dealerPrice) - Number(b.dealerPrice))[0]!;
-  return NextResponse.json({
-    found: true,
-    upc,
-    manufacturer: row.manufacturer,
-    model: row.model,
-    caliber: row.caliber ?? "",
-    mpn: inferMpn(row),
-    dealerPrice: __ctx.role==="admin"?row.dealerPrice:null,
-    vendorName: row.vendorName,
-    description: row.description,
-  });
+
+  return NextResponse.json({ found: true, upc: row.upc || q, manufacturer: row.manufacturer, model: row.model, caliber: row.caliber ?? "", mpn: row.sku ?? q, dealerPrice: ctx.role === "admin" ? row.dealerPrice : null });
+
 }
+
