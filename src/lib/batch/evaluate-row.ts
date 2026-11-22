@@ -20,6 +20,7 @@ import { classifyLotTitle, lotKindLabel } from "@/lib/auctions/lot-kind";
 import { classifyLotTitle, lotKindLabel } from "@/lib/auctions/lot-kind";
 import { sanitizeBatchRowIdentity } from "@/lib/batch/sanitize-identity";
 import { runEvaluation } from "@/lib/evaluate-pipeline";
+import { inferCaliberFromText, scoreCaliber } from "@/lib/gba/scorer";
 import { vendorLabel } from "@/lib/tracked-vendors";
 import type { EvaluateRequest } from "@/lib/validation";
 
@@ -190,7 +191,7 @@ export async function evaluateBatchRow(
     caliber: row.caliber,
     category: row.category,
     lotTitle: row.lotTitle || label,
-    condition: defaults.condition,
+    condition: "used",
     targetAcquisitionCost: actionHammer,
     inboundShip,
     buyerPremiumPct,
@@ -230,6 +231,9 @@ export async function evaluateBatchRow(
         : (maxBid ?? dealerFloor);
     const walkAwayBid = walkAwayLegalBid(walkAway, schedule, listingHints);
 
+    const lotCal = row.caliber.trim() || inferCaliberFromText(row.lotTitle || label);
+    const calMismatch = Boolean(lotCal && out.catalogMatch?.caliber && scoreCaliber(out.catalogMatch.caliber, { manufacturer: row.manufacturer, model: row.model, caliber: lotCal }) < 40);
+    if (calMismatch) out.matchWarnings = ["Caliber mismatch (lot " + lotCal + " vs OA " + out.catalogMatch?.caliber + ") — review before bidding", ...out.matchWarnings];
     const verdictLocal =
       sold.count > 0
         ? channelGoAtNext(out.result.exits.local.verdict, maxBidLocal, nextBid)
@@ -277,9 +281,9 @@ export async function evaluateBatchRow(
 
     return {
       ...base,
-      verdict,
-      verdictLocal,
-      verdictGb,
+      verdict: calMismatch ? "NO-GO" : verdict,
+      verdictLocal: calMismatch ? "NO-GO" : verdictLocal,
+      verdictGb: calMismatch ? "NO-GO" : verdictGb,
       maxBid,
       maxBidLocal,
       maxBidGb,
