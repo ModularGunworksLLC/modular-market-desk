@@ -54,7 +54,7 @@ export default function ProfilePage() {
 
       <button type="submit" className="rounded bg-desk-accent px-4 py-2 font-semibold text-white">Save Changes</button>
 
-    </form>) : <p className="text-xs text-desk-muted">Signed in via Master Key session.</p>}
+    </form>) : <p className="text-xs text-desk-muted">Loading profile…</p>}
 
   </main>);
 
