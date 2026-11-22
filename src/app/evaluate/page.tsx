@@ -528,7 +528,7 @@ export default function DeskPage() {
         </p>
       </div>
 
-      <div className="panel mb-4 space-y-2"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold text-desk-muted">Workflow</h2><span className="text-[11px] text-desk-muted">{userRole==="user"?"Basic Mode":userRole==="pro"?"Pro Mode":"Staff Mode"}</span></div>{userRole==="user"?(<div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><button type="button" onClick={()=>{selectWorkflow("used");selectUsedSubtype("tradein");}} className={`rounded-md border px-3 py-2 text-left text-xs transition ${!isVendor?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">Used (Trade-In / FMV)</span><span className="mt-0.5 block text-[10px] opacity-80">Sold comps → Est. FMV &amp; typical dealer trade-in range</span></button><button type="button" onClick={()=>selectWorkflow("vendor")} className={`rounded-md border px-3 py-2 text-left text-xs transition ${isVendor?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">New (NIB MAP Check)</span><span className="mt-0.5 block text-[10px] opacity-80">Compare asking price against public MAP / MSRP</span></button></div>):(<div className="grid grid-cols-1 gap-2 sm:grid-cols-3"><button type="button" onClick={()=>{selectWorkflow("used");selectUsedSubtype("auction");}} className={`rounded-md border px-3 py-2 text-left text-xs transition ${isUsedAuction?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">Auction (Used)</span><span className="mt-0.5 block text-[10px] opacity-80">Used sold comps → max bid (buyer&apos;s premium applies)</span></button><button type="button" onClick={()=>{selectWorkflow("used");selectUsedSubtype("tradein");}} className={`rounded-md border px-3 py-2 text-left text-xs transition ${workflow==="used"&&isTradeIn?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">Trade-In (Used)</span><span className="mt-0.5 block text-[10px] opacity-80">Used sold comps → cash offer (0% buyer&apos;s premium)</span></button><button type="button" onClick={()=>selectWorkflow("vendor")} className={`rounded-md border px-3 py-2 text-left text-xs transition ${isVendor?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">New / NIB</span><span className="mt-0.5 block text-[10px] opacity-80">{userRole==="pro"?"Asking price vs. MAP/MSRP & NIB street":"Fixed buy price vs. wholesale/MAP & NIB street"}</span></button></div>)}</div>
+      <div className="panel mb-4 space-y-2"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold text-desk-muted">Workflow</h2><span className="text-[11px] text-desk-muted">{userRole==="user"?"Basic Mode":userRole==="pro"?"Pro Mode":"Staff Mode"}</span></div>{userRole==="user"?(<div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><button type="button" onClick={()=>{selectWorkflow("used");selectUsedSubtype("tradein");setForm(f=>({...f,condition:"used",gbaModelId:"",gbaCaliberId:""}));setForm(f=>({...f,condition:"used",gbaModelId:"",gbaCaliberId:""}));}} className={`rounded-md border px-3 py-2 text-left text-xs transition ${!isVendor?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">Used (Trade-In / FMV)</span><span className="mt-0.5 block text-[10px] opacity-80">Sold comps → Est. FMV &amp; typical dealer trade-in range</span></button><button type="button" onClick={()=>selectWorkflow("vendor")} className={`rounded-md border px-3 py-2 text-left text-xs transition ${isVendor?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">New (NIB MAP Check)</span><span className="mt-0.5 block text-[10px] opacity-80">Compare asking price against public MAP / MSRP</span></button></div>):(<div className="grid grid-cols-1 gap-2 sm:grid-cols-3"><button type="button" onClick={()=>{selectWorkflow("used");selectUsedSubtype("auction");}} className={`rounded-md border px-3 py-2 text-left text-xs transition ${isUsedAuction?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">Auction (Used)</span><span className="mt-0.5 block text-[10px] opacity-80">Used sold comps → max bid (buyer&apos;s premium applies)</span></button><button type="button" onClick={()=>{selectWorkflow("used");selectUsedSubtype("tradein");}} className={`rounded-md border px-3 py-2 text-left text-xs transition ${workflow==="used"&&isTradeIn?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">Trade-In (Used)</span><span className="mt-0.5 block text-[10px] opacity-80">Used sold comps → cash offer (0% buyer&apos;s premium)</span></button><button type="button" onClick={()=>selectWorkflow("vendor")} className={`rounded-md border px-3 py-2 text-left text-xs transition ${isVendor?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">New / NIB</span><span className="mt-0.5 block text-[10px] opacity-80">{userRole==="pro"?"Asking price vs. MAP/MSRP & NIB street":"Fixed buy price vs. wholesale/MAP & NIB street"}</span></button></div>)}</div>
 
 
       {workflow === "used" && (
@@ -568,7 +568,8 @@ export default function DeskPage() {
             </p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FieldHint
+            {userRole !== "admin" && (<OaCatalogPickers condition={isVendor ? "new" : isTradeIn ? "used" : form.condition} onPick={(sel) => setForm((f) => ({ ...f, manufacturer: sel.manufacturer, model: sel.model, caliber: sel.caliber, gbaModelId: String(sel.modelId), gbaCaliberId: String(sel.caliberId), condition: sel.condition === "NEW" ? "new" : "used" }))} />)}
+            {userRole === "admin" && (<><FieldHint
               label="Make"
               hint="Manufacturer / brand as on the gun."
               name="desk-manufacturer"
@@ -597,7 +598,7 @@ export default function DeskPage() {
                 const caliber = e.target.value;
                 setForm((f) => ({ ...f, caliber, gbaModelId: "", gbaCaliberId: "" }));
               }}
-            />
+            /></>)}
             <div>
               <label className="field-label">Category</label>
               <select
@@ -617,7 +618,7 @@ export default function DeskPage() {
                 <option value="shotgun">Shotgun</option>
               </select>
             </div>
-            {!isVendor && (
+            {!isVendor && userRole!=="user" && (
               <div>
                 <label className="field-label">Condition (comps)</label>
                 <select
@@ -631,7 +632,7 @@ export default function DeskPage() {
             )}
           </div>
 
-          <details className="text-xs text-desk-muted">
+          {userRole === "admin" && (<details className="text-xs text-desk-muted">
             <summary className="cursor-pointer">OA catalog pick (for Max Bid leaf)</summary>
             <p className="mt-1 text-[11px]">
               Optional — fills Make/Model/Caliber and locks the OA model/caliber IDs used for sold comps.
@@ -652,7 +653,7 @@ export default function DeskPage() {
                 }}
               />
             </div>
-          </details>
+          </details>)}
 
           <div className="grid grid-cols-2 gap-3">
             {isVendor && (
@@ -825,7 +826,7 @@ export default function DeskPage() {
             </div>
           </div>
 
-          <details className="text-xs text-desk-muted">
+          {userRole === "admin" && (<details className="text-xs text-desk-muted">
             <summary className="cursor-pointer">Advanced (OA IDs / manual solds)</summary>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <Field label="Model ID" v={form.gbaModelId} on={set("gbaModelId")} />
@@ -837,7 +838,7 @@ export default function DeskPage() {
               onChange={set("soldPrices")}
               placeholder="Manual sold prices (comma-separated)"
             />
-          </details>
+          </details>)}
 
           <button
             type="submit"
@@ -1020,11 +1021,11 @@ export default function DeskPage() {
             </div>
           )}
 
-          {data.sourceStatus?.web && data.webComps?.source === "oa" && data.webComps.agreement && (
+          {userRole!=="user" && data.sourceStatus?.web && data.webComps?.source === "oa" && data.webComps.agreement && (
             <p className="text-xs text-desk-muted">{data.sourceStatus.web}</p>
           )}
 
-          {data.matchWarnings && data.matchWarnings.length > 0 && (
+          {userRole!=="user" && data.matchWarnings && data.matchWarnings.length > 0 && (
             <div className="panel space-y-1 border-desk-nogo/40 bg-desk-nogo/5">
               <p className="text-xs font-semibold uppercase tracking-wide text-desk-nogo">
                 Match warnings
@@ -1053,7 +1054,7 @@ export default function DeskPage() {
             </div>
           )}
 
-          <details className="panel group">
+          <details className={`panel group ${userRole==="user"?"hidden":""}`}>
             <summary className="cursor-pointer text-sm font-semibold text-desk-text">
               Market details
               <span className="ml-2 text-xs font-normal text-desk-muted">

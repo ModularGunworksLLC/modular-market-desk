@@ -28,6 +28,7 @@ export type OaPickSelection = {
 type Props = {
   /** Desk condition: used | new | any → maps to USED/NEW browse bucket */
   condition: string;
+  resetKey?: number;
   onPick: (sel: OaPickSelection) => void;
 };
 
@@ -40,7 +41,7 @@ function bucket(condition: string): "NEW" | "USED" {
  * Only writes into the parent form when the user picks all three from the lists —
  * never syncs from free-text Make/Model/Caliber (that caused mid-typing overwrites).
  */
-export function OaCatalogPickers({ condition, onPick }: Props) {
+export function OaCatalogPickers({ condition, resetKey, onPick }: Props) {
   const cond = bucket(condition);
   const [manufacturers, setManufacturers] = useState<CatalogItem[]>([]);
   const [models, setModels] = useState<CatalogItem[]>([]);
@@ -74,7 +75,7 @@ export function OaCatalogPickers({ condition, onPick }: Props) {
     setModels([]);
     setCalibers([]);
     lastPickKey.current = "";
-  }, [cond]);
+  }, [cond, resetKey]);
 
   useEffect(() => {
     if (!mfrId) {
@@ -104,7 +105,7 @@ export function OaCatalogPickers({ condition, onPick }: Props) {
     fetch(`/api/oa/catalog?level=calibers&condition=${cond}&modelId=${modelId}`)
       .then(async (r) => {
         const j = (await r.json()) as { items?: CatalogItem[] };
-        setCalibers(j.items ?? []);
+        const cals=j.items ?? []; setCalibers(cals); if(cals.length===1 && cals[0]) setCaliberId(cals[0].id);
       })
       .catch(() => setCalibers([]));
     setCaliberId("");
