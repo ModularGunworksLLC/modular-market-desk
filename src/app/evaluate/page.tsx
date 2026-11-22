@@ -927,7 +927,7 @@ export default function DeskPage() {
                   }));
                 }}
               >
-                Use OA names in form</button><button type="button" className="ml-2 rounded-md border border-desk-accent/50 bg-desk-accent/15 px-3 py-1.5 text-xs font-medium text-desk-accent" onClick={()=>{const cur=JSON.parse(localStorage.getItem("mgw_trade_in_batch")||"[]");cur.push({id:crypto.randomUUID(),manufacturer:form.manufacturer,model:form.model,caliber:form.caliber,serialNumber:serial,fmvMedian:data.result.sold.median??data.result.sold.p25??0,offerP25:data.result.sold.p25??0});localStorage.setItem("mgw_trade_in_batch",JSON.stringify(cur));setBatchAdded(true);setTimeout(()=>setBatchAdded(false),2000);}}>{batchAdded?"Added to Trade-In Batch ✓":"+ Add to Trade-In Batch"}</button>
+                Use OA names in form</button><button type="button" className="ml-2 rounded-md border border-desk-accent/50 bg-desk-accent/15 px-3 py-1.5 text-xs font-medium text-desk-accent" onClick={()=>{const cur=JSON.parse(localStorage.getItem("mgw_trade_in_batch")||"[]");cur.push({id:crypto.randomUUID(),manufacturer:form.manufacturer,model:form.model,caliber:form.caliber,serialNumber:serial,fmvMedian:data.result.sold.median??data.result.sold.p25??0,offerP25:data.result.sold.p25?Math.round(data.result.sold.p25*0.78):0});localStorage.setItem("mgw_trade_in_batch",JSON.stringify(cur));setBatchAdded(true);setTimeout(()=>setBatchAdded(false),2000);}}>{batchAdded?"Added to Trade-In Batch ✓":"+ Add to Trade-In Batch"}</button>
             </div>
           )}
 
