@@ -17,7 +17,7 @@ const ACCESSORY_RE =
 const KNIFE_RE = /\b(?:knives|knife|blade|machete|bayonet)\b/i;
 
 const NON_GUN_GEAR_RE =
-  /\b(?:binocular|spotting\s*scope|tent|camping|apparel|t-?shirt|hat\b|memorabilia|advertising|shipping\s+information|auction\s+information|reloading\s*press|dies?\s*set|air\s*rifle|air\s*pistol|\bbb\b|co2|repeater\s*air|daisy|crosman|gamo|airsoft|duck\s*foot\s*volley|collector\s*tin|music\s*tin|metal\s*tin|kleanbore|playing\s*cards?|duck\s*foot|volley\s+gun|replica\s+pistol|duck\s*foot|volley\s+gun|replica\s+pistol)\b/i;
+  /\b(?:binocular|spotting\s*scope|tent|camping|apparel|t-?shirt|hat\b|memorabilia|advertising|shipping\s+information|auction\s+information|reloading\s*press|dies?\s*set|air\s*rifle|air\s*pistol|\bbb\b|co2|repeater\s*air|daisy|crosman|gamo|airsoft|duck\s*foot\s*volley|collector\s*tin|music\s*tin|metal\s*tin|kleanbore|playing\s*cards?|duck\s*foot|volley\s+gun|music\s*tins?|duck\s*foot|volley\s+gun|replica\s+pistol|duck\s*foot|volley\s+gun|replica\s+pistol)\b/i;
 
 /** Positive complete-firearm cues (not brand-only). */
 const FIREARM_TYPE_RE =
