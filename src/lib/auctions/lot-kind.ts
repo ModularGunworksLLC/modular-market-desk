@@ -12,12 +12,12 @@ const AMMO_RE =
 
 /** Magazines, optics-only, parts, furniture, and optic systems — not a complete firearm. */
 const ACCESSORY_RE =
-  /\b(?:magazines?|\bmag\s*pack|\bmag\s*only|extended\s*mags?|drum\s*mags?|\d+\s*rd\s+mags?\b|holsters?(?:\s+only)?|scope\s*only|optic\s*only|optics?\s+only|red\s*dots?|reflex\s+sight|bipod|sling\s*only|grip\s*modules?|parts?\s*kits?|barrel\s*only|receiver(?:s)?\s*only|stripped\s+receiver|upper\s*only|lower\s*only|slide\s*only|chassis\s*only|cleaning\s*kits?|speed\s*loaders?|stock|buttstock|buffer\s*tube|dust\s*cover|scope\s*mount|precision\s*mounts|(?:scope|optic|mount)\s+rings?|\brails?|charging\s*handle|trigger\s*group|bolt\s*carrier|grips?|scope|telescopic|3-9x|4-12x|6\.5-20x|6x\s*24x|4-16x|2-7x|2-6-32|leupold|athlon|weaver|simmons|viridian\s*eon|cleartridge|tasco)\b/i;
+  /\b(?:magazines?|\bmag\s*pack|\bmag\s*only|extended\s*mags?|drum\s*mags?|\d+\s*rd\s+mags?\b|holsters?(?:\s+only)?|scope\s*only|optic\s*only|optics?\s+only|red\s*dots?|reflex\s+sight|bipod|sling\s*only|grip\s*modules?|parts?\s*kits?|barrel\s*only|receiver(?:s)?\s*only|stripped\s+receiver|upper\s*only|lower\s*only|lower\s+receiver|stripped\s+lower|ejection\s+port|slide\s*only|chassis\s*only|cleaning\s*kits?|speed\s*loaders?|stock|buttstock|buffer\s*tube|dust\s*cover|scope\s*mount|precision\s*mounts|(?:scope|optic|mount)\s+rings?|\brails?|charging\s*handle|trigger\s*group|bolt\s*carrier|grips?|scope|telescopic|3-9x|4-12x|6\.5-20x|6x\s*24x|4-16x|2-7x|2-6-32|leupold|athlon|weaver|simmons|viridian\s*eon|cleartridge|tasco)\b/i;
 
 const KNIFE_RE = /\b(?:knives|knife|blade|machete|bayonet)\b/i;
 
 const NON_GUN_GEAR_RE =
-  /\b(?:binocular|spotting\s*scope|tent|camping|apparel|t-?shirt|hat\b|memorabilia|advertising|shipping\s+information|auction\s+information|reloading\s*press|dies?\s*set|air\s*rifle|air\s*pistol|\bbb\b|co2|repeater\s*air|daisy|crosman|gamo|airsoft|duck\s*foot\s*volley|collector\s*tin|music\s*tin|metal\s*tin|kleanbore|playing\s*card)\b/i;
+  /\b(?:binocular|spotting\s*scope|tent|camping|apparel|t-?shirt|hat\b|memorabilia|advertising|shipping\s+information|auction\s+information|reloading\s*press|dies?\s*set|air\s*rifle|air\s*pistol|\bbb\b|co2|repeater\s*air|daisy|crosman|gamo|airsoft|duck\s*foot\s*volley|collector\s*tin|music\s*tin|metal\s*tin|kleanbore|playing\s*card|duck\s*foot|volley\s+gun|replica\s+pistol)\b/i;
 
 /** Positive complete-firearm cues (not brand-only). */
 const FIREARM_TYPE_RE =

@@ -16,6 +16,7 @@ import {
   walkAwayLegalBid,
 } from "@/lib/auctions/bid-increments";
 import type { BatchResultRow } from "@/lib/batch/types";
+import { classifyLotTitle, lotKindLabel } from "@/lib/auctions/lot-kind";
 import { sanitizeBatchRowIdentity } from "@/lib/batch/sanitize-identity";
 import { runEvaluation } from "@/lib/evaluate-pipeline";
 import { vendorLabel } from "@/lib/tracked-vendors";
@@ -82,7 +83,9 @@ export async function evaluateBatchRow(
   defaults: BatchDefaultsInput,
   token: string | null,
 ): Promise<BatchResultRow> {
-  const row = sanitizeBatchRowIdentity(rowInput);
+  const raw = sanitizeBatchRowIdentity(rowInput);
+  const inferCat = (t: string, c: string) => /\bpistol|draco|charger|revolver\b/i.test(t) ? "handgun" : /\b(?:12|16|20|28)\s*ga|410\b/i.test(t) ? "shotgun" : /\b(?:300\s*win|300\s*rum|30-06|30-30|270|243|6\.5\s*creed|223|5\.56|7\.62x|t3x|remington\s*700|mini\s*14|10\/22|axis|vanguard|\bbar\b|\bblr\b|carbine)\b/i.test(t) ? "rifle" : c;
+  const row = { ...raw, category: inferCat(`${raw.lotTitle} ${raw.manufacturer} ${raw.model} ${raw.caliber}`, raw.category) };
   const label = `${row.manufacturer} ${row.model}${row.caliber ? ` ${row.caliber}` : ""}`.trim();
   const schedule = normalizeBidIncrements(defaults.bidIncrements);
   const listingHints = {
@@ -169,6 +172,8 @@ export async function evaluateBatchRow(
     error: null,
   };
 
+  const kind = classifyLotTitle(row.lotTitle || label, { category: row.category });
+  if (kind !== "firearm") return { ...base, verdict: "NO-GO", matchNote: `Skipped (${lotKindLabel(kind)})` };
   const actionHammer = nextBid ?? row.currentBid ?? 0;
 
   const body: EvaluateRequest = {
