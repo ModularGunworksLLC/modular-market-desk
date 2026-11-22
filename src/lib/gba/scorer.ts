@@ -636,7 +636,7 @@ export function modelSearchTokens(query: GbaQuery): string[] {
  * Component scorers
  * ------------------------------------------------------------------ */
 
-function scoreCaliber(caliberName: string | null | undefined, query: GbaQuery): number {
+export function scoreCaliber(caliberName: string | null | undefined, query: GbaQuery): number {
   const wanted = (query.caliber ?? "").trim();
   if (!wanted) return 50;
   if (!caliberName) return 10;

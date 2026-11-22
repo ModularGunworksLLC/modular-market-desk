@@ -17,10 +17,8 @@ import {
 } from "@/lib/auctions/bid-increments";
 import type { BatchResultRow } from "@/lib/batch/types";
 import { classifyLotTitle, lotKindLabel } from "@/lib/auctions/lot-kind";
-import { classifyLotTitle, lotKindLabel } from "@/lib/auctions/lot-kind";
 import { sanitizeBatchRowIdentity } from "@/lib/batch/sanitize-identity";
 import { runEvaluation } from "@/lib/evaluate-pipeline";
-import { inferCaliberFromText, scoreCaliber } from "@/lib/gba/scorer";
 import { inferCaliberFromText, scoreCaliber } from "@/lib/gba/scorer";
 import { vendorLabel } from "@/lib/tracked-vendors";
 import type { EvaluateRequest } from "@/lib/validation";
@@ -177,8 +175,6 @@ export async function evaluateBatchRow(
 
   const kind = classifyLotTitle(row.lotTitle || label, { category: row.category });
   if (kind !== "firearm") return { ...base, verdict: "NO-GO", matchNote: `Skipped (${lotKindLabel(kind)})` };
-  const kind = classifyLotTitle(row.lotTitle || label, { category: row.category });
-  if (kind !== "firearm") return { ...base, verdict: "NO-GO", matchNote: `Skipped (${lotKindLabel(kind)})` };
   const actionHammer = nextBid ?? row.currentBid ?? 0;
 
   const body: EvaluateRequest = {
@@ -232,9 +228,6 @@ export async function evaluateBatchRow(
         : (maxBid ?? dealerFloor);
     const walkAwayBid = walkAwayLegalBid(walkAway, schedule, listingHints);
 
-    const lotCal = row.caliber.trim() || inferCaliberFromText(row.lotTitle || label);
-    const calMismatch = Boolean(lotCal && out.catalogMatch?.caliber && scoreCaliber(out.catalogMatch.caliber, { manufacturer: row.manufacturer, model: row.model, caliber: lotCal }) < 40);
-    if (calMismatch) out.matchWarnings = ["Caliber mismatch (lot " + lotCal + " vs OA " + out.catalogMatch?.caliber + ") — review before bidding", ...out.matchWarnings];
     const lotCal = row.caliber.trim() || inferCaliberFromText(row.lotTitle || label);
     const calMismatch = Boolean(lotCal && out.catalogMatch?.caliber && scoreCaliber(out.catalogMatch.caliber, { manufacturer: row.manufacturer, model: row.model, caliber: lotCal }) < 40);
     if (calMismatch) out.matchWarnings = ["Caliber mismatch (lot " + lotCal + " vs OA " + out.catalogMatch?.caliber + ") — review before bidding", ...out.matchWarnings];
