@@ -99,7 +99,7 @@ export async function crossReferenceWholesale(params: {
   return {
     firearmMatches,
     matches: firearmMatches,
-    cheapestInStockFirearm,
+    cheapestInStockFirearm, lowestMapPrice, lowestMsrp,
     suggestedHammerCeiling: cheapestInStockFirearm,
     cheaperThanTarget:
       cheapestInStockFirearm != null && cheapestInStockFirearm < params.targetAcquisitionCost,
