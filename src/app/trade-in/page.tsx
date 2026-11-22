@@ -2,15 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
-type EstimateResponse = {
-  ok: boolean;
-  estimateP25: number | null;
-  soldCount: number;
-  label: string;
-  message: string;
-  matchedManufacturer?: string | null;
-  matchedModel?: string | null;
-};
+type EstimateResponse = { ok: boolean; estimateP25: number | null; fmvLow?: number | null; fmvMedian?: number | null; fmvHigh?: number | null; fmvLabel?: string; soldCount: number; compSources?: string[]; label: string; message: string; };
 
 const SITE_KEY =
   typeof process !== "undefined"
@@ -157,457 +149,514 @@ async function fileToUploadJpeg(file: File): Promise<File> {
   }
 }
 
+
+async function fileToVisionBase64(file: File): Promise<{ mimeType: string; dataBase64: string }> {
+
+  const bmp = await createImageBitmap(file);
+
+  const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+
+  const w = Math.max(1, Math.round(bmp.width * scale));
+
+  const h = Math.max(1, Math.round(bmp.height * scale));
+
+  const c = document.createElement("canvas");
+
+  c.width = w;
+
+  c.height = h;
+
+  const ctx = c.getContext("2d");
+
+  if (!ctx) { bmp.close(); throw new Error("Canvas unavailable"); }
+
+  ctx.drawImage(bmp, 0, 0, w, h);
+
+  bmp.close();
+
+  const dataUrl = c.toDataURL("image/jpeg", 0.82);
+
+  return { mimeType: "image/jpeg", dataBase64: dataUrl.split(",")[1] || "" };
+
+}
+
+
+
+
 export default function TradeInPage() {
+
   const [manufacturer, setManufacturer] = useState("");
+
   const [model, setModel] = useState("");
+
   const [caliber, setCaliber] = useState("");
+
   const [serialNumber, setSerialNumber] = useState("");
+
   const [customerName, setCustomerName] = useState("");
+
   const [customerEmail, setCustomerEmail] = useState("");
+
   const [customerPhone, setCustomerPhone] = useState("");
+
   const [notes, setNotes] = useState("");
+
   const [photoSlots, setPhotoSlots] = useState<(File | null)[]>([null, null]);
+
   const [estimate, setEstimate] = useState<EstimateResponse | null>(null);
+
   const [estimating, setEstimating] = useState(false);
+
+  const [identifying, setIdentifying] = useState(false);
+
+  const [aiStatus, setAiStatus] = useState<string | null>(null);
+
   const [submitting, setSubmitting] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
+
   const [doneId, setDoneId] = useState<string | null>(null);
+
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+
   const [convertingSlot, setConvertingSlot] = useState<number | null>(null);
 
+
+
+
   const selectedPhotos = useMemo(() => photoSlots.filter((f): f is File => f != null), [photoSlots]);
+
   const photoCount = selectedPhotos.length;
+
   const photosOk = photoCount >= MIN_PHOTOS;
 
-  const setSlotFile = useCallback((index: number, file: File | null) => {
-    setPhotoSlots((prev) => {
-      const next = [...prev];
-      next[index] = file;
-      return next;
-    });
+
+
+  const identifyFromPhotos = useCallback(async (files: File[]) => {
+
+    const scanFiles = files.slice(0, 2);
+
+    if (!scanFiles.length) return;
+
+    setIdentifying(true);
+
+    setAiStatus("Scanning firearm photo with AI…");
+
+    try {
+
+      const images = await Promise.all(scanFiles.map(fileToVisionBase64));
+
+      const res = await fetch("/api/trade-in/identify", {
+
+        method: "POST",
+
+        headers: { "Content-Type": "application/json" },
+
+        body: JSON.stringify({ images }),
+
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data?.ok || !data?.identity) { setAiStatus(data?.error || "Could not auto-detect — enter details below."); return; }
+
+      const id = data.identity;
+
+      const fullModel = [id.model, id.variant].filter(Boolean).join(" ").trim();
+
+      if (id.manufacturer) setManufacturer((prev) => prev.trim() || id.manufacturer);
+
+      if (fullModel) setModel((prev) => prev.trim() || fullModel);
+
+      if (id.caliber) setCaliber((prev) => prev.trim() || id.caliber);
+
+      if (id.serial) setSerialNumber((prev) => prev.trim() || id.serial);
+
+      const extras = [...(Array.isArray(id.accessories) ? id.accessories : []), id.conditionNotes].filter(Boolean).join("; ");
+
+      if (extras) setNotes((prev) => prev.trim() || extras);
+
+      setAiStatus(`AI detected: ${[id.manufacturer, fullModel, id.caliber].filter(Boolean).join(" ")} — verify below`);
+
+    } catch { setAiStatus("Photo scan unavailable — enter details below."); } finally { setIdentifying(false); }
+
   }, []);
 
-  const onPickPhoto = useCallback(
-    async (index: number, file: File | null) => {
-      setError(null);
-      if (!file) {
-        setSlotFile(index, null);
-        return;
+
+
+
+  const setSlotFile = useCallback((index: number, file: File | null) => {
+
+    setPhotoSlots((prev) => { const next = [...prev]; next[index] = file; return next; });
+
+  }, []);
+
+
+
+  const onPickPhoto = useCallback(async (index: number, file: File | null) => {
+
+    setError(null);
+
+    if (!file) { setSlotFile(index, null); return; }
+
+    setConvertingSlot(index);
+
+    try {
+
+      const jpeg = await fileToUploadJpeg(file);
+
+      const nextSlots = [...photoSlots];
+
+      nextSlots[index] = jpeg;
+
+      setPhotoSlots(nextSlots);
+
+      if (index === 0 || (index === 1 && !manufacturer.trim())) {
+
+        void identifyFromPhotos(nextSlots.filter((f): f is File => f != null));
+
       }
-      setConvertingSlot(index);
-      try {
-        const jpeg = await fileToUploadJpeg(file);
-        setSlotFile(index, jpeg);
-      } catch (err) {
-        setSlotFile(index, null);
-        setError(err instanceof Error ? err.message : "Could not prepare that photo.");
-      } finally {
-        setConvertingSlot(null);
-      }
-    },
-    [setSlotFile],
-  );
+
+    } catch (err) {
+
+      setSlotFile(index, null);
+
+      setError(err instanceof Error ? err.message : "Could not prepare that photo.");
+
+    } finally { setConvertingSlot(null); }
+
+  }, [photoSlots, manufacturer, setSlotFile, identifyFromPhotos]);
+
+
+
 
   const addOptionalSlot = useCallback(() => {
+
     setPhotoSlots((prev) => (prev.length >= MAX_PHOTOS ? prev : [...prev, null]));
+
   }, []);
+
+
 
   const removeOptionalSlot = useCallback((index: number) => {
+
     setPhotoSlots((prev) => {
-      if (index < MIN_PHOTOS) {
-        const next = [...prev];
-        next[index] = null;
-        return next;
-      }
+
+      if (index < MIN_PHOTOS) { const next = [...prev]; next[index] = null; return next; }
+
       return prev.filter((_, i) => i !== index);
+
     });
+
   }, []);
 
+
+
   useEffect(() => {
-    if (!SITE_KEY) return;
-    const existing = document.querySelector('script[src*="turnstile"]');
-    if (existing) return;
+
+    if (!SITE_KEY || document.querySelector('script[src*="turnstile"]')) return;
+
     const s = document.createElement("script");
-    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+    s.src = "https://cloudflare.com";
+
     s.async = true;
+
     document.head.appendChild(s);
+
   }, []);
 
   useEffect(() => {
+
     if (!SITE_KEY) return;
-    const el = document.getElementById("cf-turnstile");
-    if (!el || !window.turnstile) {
-      const t = window.setInterval(() => {
-        if (window.turnstile && document.getElementById("cf-turnstile")) {
-          window.clearInterval(t);
-          window.turnstile.render(document.getElementById("cf-turnstile")!, {
-            sitekey: SITE_KEY,
-            callback: (token) => setTurnstileToken(token),
-            "expired-callback": () => setTurnstileToken(null),
-          });
-        }
-      }, 200);
-      return () => window.clearInterval(t);
-    }
-    window.turnstile.render(el, {
-      sitekey: SITE_KEY,
-      callback: (token) => setTurnstileToken(token),
-      "expired-callback": () => setTurnstileToken(null),
-    });
-    return undefined;
+
+    const render = () => {
+
+      const el = document.getElementById("cf-turnstile");
+
+      if (!el || !window.turnstile) return false;
+
+      window.turnstile.render(el, { sitekey: SITE_KEY, callback: (t) => setTurnstileToken(t), "expired-callback": () => setTurnstileToken(null) });
+
+      return true;
+
+    };
+
+    if (render()) return;
+
+    const id = window.setInterval(() => { if (render()) window.clearInterval(id); }, 200);
+
+    return () => window.clearInterval(id);
+
   }, []);
+
+
+
 
   const runEstimate = useCallback(async (signal?: AbortSignal) => {
-    const make = manufacturer.trim();
-    const mdl = model.trim();
-    if (make.length < 2 || mdl.length < 1) {
-      setEstimate(null);
-      return;
-    }
+
+    const make = manufacturer.trim(); const mdl = model.trim();
+
+    if (make.length < 2 || mdl.length < 1) { setEstimate(null); return; }
+
     setEstimating(true);
+
     try {
-      const res = await fetch("/api/trade-in/estimate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          manufacturer: make,
-          model: mdl,
-          caliber: caliber.trim() || undefined,
-        }),
-        signal,
-      });
-      if (signal?.aborted) return;
-      const data = (await res.json()) as EstimateResponse;
-      setEstimate(data);
+
+      const res = await fetch("/api/trade-in/estimate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ manufacturer: make, model: mdl, caliber: caliber.trim() || undefined }), signal });
+
+      if (!signal?.aborted) setEstimate((await res.json()) as EstimateResponse);
+
     } catch (err) {
-      if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
-      setEstimate({
-        ok: false,
-        estimateP25: null,
-        soldCount: 0,
-        label: "",
-        message: "Could not reach estimate — you can still submit.",
-      });
-    } finally {
-      if (!signal?.aborted) setEstimating(false);
-    }
+
+      if (!signal?.aborted && !(err instanceof DOMException && err.name === "AbortError")) setEstimate({ ok: false, estimateP25: null, soldCount: 0, label: "", message: "Could not reach estimate — you can still submit." });
+
+    } finally { if (!signal?.aborted) setEstimating(false); }
+
   }, [manufacturer, model, caliber]);
 
-  useEffect(() => {
-    const ac = new AbortController();
-    const t = window.setTimeout(() => {
-      void runEstimate(ac.signal);
-    }, 450);
-    return () => {
-      window.clearTimeout(t);
-      ac.abort();
-    };
-  }, [runEstimate]);
+
+
+
+  useEffect(() => { const ac = new AbortController(); const t = window.setTimeout(() => void runEstimate(ac.signal), 450); return () => { window.clearTimeout(t); ac.abort(); }; }, [runEstimate]);
+
+
 
   async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (selectedPhotos.length < MIN_PHOTOS) {
-      setError(`Upload at least ${MIN_PHOTOS} photos of the firearm (one per box).`);
-      return;
-    }
-    if (SITE_KEY && !turnstileToken) {
-      setError("Complete the bot check before submitting.");
-      return;
-    }
+
+    e.preventDefault(); setError(null);
+
+    if (selectedPhotos.length < MIN_PHOTOS) { setError(`Add at least ${MIN_PHOTOS} photos.`); return; }
+
     setSubmitting(true);
+
     try {
+
       const fd = new FormData();
-      fd.set("manufacturer", manufacturer.trim());
-      fd.set("model", model.trim());
-      fd.set("serialNumber", serialNumber.trim());
-      if (caliber.trim()) fd.set("caliber", caliber.trim());
-      fd.set("customerName", customerName.trim());
-      fd.set("customerEmail", customerEmail.trim());
-      fd.set("customerPhone", customerPhone.trim());
-      if (notes.trim()) fd.set("notes", notes.trim());
+
+      fd.set("manufacturer", manufacturer); fd.set("model", model); fd.set("caliber", caliber); fd.set("serialNumber", serialNumber);
+
+      fd.set("customerName", customerName); fd.set("customerEmail", customerEmail); fd.set("customerPhone", customerPhone); fd.set("notes", notes);
+
       if (turnstileToken) fd.set("turnstileToken", turnstileToken);
-      for (const f of selectedPhotos.slice(0, MAX_PHOTOS)) {
-        const jpeg = await fileToUploadJpeg(f);
-        if (isHeicLike(jpeg)) {
-          throw new Error(
-            `Photo "${f.name}" is still HEIC after conversion. Please upload a JPEG/PNG or screenshot instead.`,
-          );
-        }
-        fd.append("photos", jpeg);
-      }
+
+      for (const f of selectedPhotos.slice(0, MAX_PHOTOS)) { const jpeg = await fileToUploadJpeg(f); if (isHeicLike(jpeg)) throw new Error(`Photo "${f.name}" is still HEIC.`); fd.append("photos", jpeg); }
+
       const res = await fetch("/api/trade-in/submit", { method: "POST", body: fd });
-      const data = (await res.json()) as { ok?: boolean; id?: string; error?: string; message?: string };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "Submit failed");
-        return;
-      }
+
+      const data = await res.json();
+
+      if (!res.ok || !data.ok) { setError(data.error || "Submit failed"); return; }
+
       setDoneId(data.id ?? "ok");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Submit failed");
-    } finally {
-      setSubmitting(false);
-    }
+
+    } catch (err) { setError(err instanceof Error ? err.message : "Submit failed"); } finally { setSubmitting(false); }
+
   }
+
+
 
   if (doneId) {
+
     return (
+
       <main className="mx-auto max-w-lg px-4 py-12">
+
         <h1 className="text-2xl font-semibold tracking-tight text-desk-text">Request received</h1>
+
         <p className="mt-3 text-sm text-desk-muted">
-          Thanks — Modular Gunworks received your trade-in request
-          {doneId !== "ok" ? (
-            <>
-              {" "}
-              (<span className="font-mono text-desk-text">{doneId.slice(0, 8)}</span>…)
-            </>
-          ) : null}
-          . We will contact you after reviewing the photos. Any number shown was a soft estimate only,
-          not a binding offer.
+
+          Thanks — Modular Gunworks received your trade-in request{doneId !== "ok" ? <> (<span className="font-mono text-desk-text">{doneId.slice(0, 8)}</span>…)</> : null}. We will contact you after reviewing the photos. Any number shown was a soft estimate only, not a binding offer.
+
         </p>
-        <a
-          href="https://www.modulargunworks.com/"
-          className="mt-8 inline-block rounded-md bg-desk-accent px-4 py-2 text-sm font-medium text-white"
-        >
-          Back to Modular Gunworks
-        </a>
+
+        <a href="https://modulargunworks.com" className="mt-8 inline-block rounded-md bg-desk-accent px-4 py-2 text-sm font-medium text-white">Back to Modular Gunworks</a>
+
       </main>
+
     );
+
   }
 
+
+
+
   return (
-    <main className="mx-auto max-w-lg px-4 py-8">
-      <a
-        href="https://www.modulargunworks.com/"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-desk-muted transition hover:text-desk-text"
-      >
-        <span aria-hidden="true">←</span>
-        Back to Modular Gunworks
-      </a>
-      <p className="mt-4 text-xs font-medium uppercase tracking-wide text-desk-muted">
-        <a href="https://www.modulargunworks.com/" className="hover:text-desk-text">
-          Modular Gunworks
-        </a>
-      </p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-desk-text">Sell us your firearm</h1>
-      <p className="mt-2 text-sm text-desk-muted">
-        Get a soft estimate (after typical resale fees and our profit floor), upload at least two photos,
-        and we will follow up. Final value is set after in-person inspection — not a cash offer from this
-        form.
-      </p>
 
-      <form onSubmit={onSubmit} className="mt-6 space-y-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="block text-xs font-medium uppercase tracking-wide text-desk-muted">
-            Make *
-            <input
-              required
-              value={manufacturer}
-              onChange={(e) => setManufacturer(e.target.value)}
-              className="mt-1 w-full rounded border border-desk-border bg-desk-panel px-3 py-2 text-sm text-desk-text"
-              placeholder="e.g. Glock"
-            />
-          </label>
-          <label className="block text-xs font-medium uppercase tracking-wide text-desk-muted">
-            Model *
-            <input
-              required
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              className="mt-1 w-full rounded border border-desk-border bg-desk-panel px-3 py-2 text-sm text-desk-text"
-              placeholder="e.g. 19 Gen 5"
-            />
-          </label>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="block text-xs font-medium uppercase tracking-wide text-desk-muted">
-            Caliber
-            <input
-              value={caliber}
-              onChange={(e) => setCaliber(e.target.value)}
-              className="mt-1 w-full rounded border border-desk-border bg-desk-panel px-3 py-2 text-sm text-desk-text"
-              placeholder="Optional"
-            />
-          </label>
-          <label className="block text-xs font-medium uppercase tracking-wide text-desk-muted">
-            Serial # *
-            <input
-              required
-              value={serialNumber}
-              onChange={(e) => setSerialNumber(e.target.value)}
-              className="mt-1 w-full rounded border border-desk-border bg-desk-panel px-3 py-2 font-mono text-sm text-desk-text"
-            />
-          </label>
-        </div>
+    <main className="mx-auto max-w-2xl px-4 py-8">
 
-        <div className="rounded border border-desk-border bg-desk-panel2 px-3 py-3">
-          {estimating ? (
-            <p className="text-sm text-desk-muted">Checking market…</p>
-          ) : estimate?.ok && estimate.label ? (
-            <>
-              <p className="font-mono text-base font-semibold text-desk-text">{estimate.label}</p>
-              <p className="mt-1 text-xs text-desk-muted">{estimate.message}</p>
-            </>
-          ) : (
-            <p className="text-sm text-desk-muted">
-              {estimate?.message || "Enter make and model for a soft estimate."}
-            </p>
-          )}
-        </div>
+      <h1 className="text-2xl font-semibold tracking-tight text-desk-text">Sell or Trade Your Firearm</h1>
 
-        <fieldset className="space-y-3">
-          <legend className="text-xs font-medium uppercase tracking-wide text-desk-muted">
-            Photos * (one file per box)
-          </legend>
-          <p className="text-xs text-desk-muted">
-            Choose each photo separately — one file per box. HEIC photos are converted to JPEG
-            automatically on this page before upload.
-          </p>
-          {photoSlots.map((file, index) => {
-            const inputId = `trade-in-photo-${index}`;
-            const busy = convertingSlot !== null;
-            return (
-              <div
-                key={`slot-${index}`}
-                className="rounded border border-desk-border bg-desk-panel px-3 py-3"
-              >
-                <p className="text-xs font-medium uppercase tracking-wide text-desk-muted">
-                  {SLOT_LABELS[index] || `Photo ${index + 1}`}
-                </p>
-                {/* Hidden native input — browser "No file chosen" text confused people after HEIC→JPEG convert */}
-                <input
-                  id={inputId}
-                  required={index < MIN_PHOTOS && !file}
-                  type="file"
-                  accept="image/*,.heic,.heif"
-                  onChange={(e) => {
-                    const picked = e.target.files?.[0] ?? null;
-                    e.target.value = "";
-                    void onPickPhoto(index, picked);
-                  }}
-                  disabled={busy}
-                  className="sr-only"
-                />
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <label
-                    htmlFor={inputId}
-                    className={`inline-flex cursor-pointer items-center rounded bg-desk-accent px-3 py-1.5 text-xs font-medium text-white ${
-                      busy ? "pointer-events-none opacity-60" : ""
-                    }`}
-                  >
-                    {file ? "Replace photo" : "Choose photo"}
-                  </label>
-                  {(index >= MIN_PHOTOS || file) && (
-                    <button
-                      type="button"
-                      onClick={() => removeOptionalSlot(index)}
-                      disabled={busy}
-                      className="text-xs font-medium text-desk-muted underline hover:text-desk-text disabled:opacity-60"
-                    >
-                      {index >= MIN_PHOTOS && !file ? "Remove" : "Clear"}
-                    </button>
+      <p className="mt-1 text-sm text-desk-muted">Upload at least 2 photos first — our AI auto-fills your firearm details and shows an instant market & trade-in estimate.</p>
+
+      <form onSubmit={onSubmit} className="mt-6 space-y-6">
+
+        <section className="rounded-lg border border-desk-border bg-desk-surface p-4">
+
+          <div className="flex items-center justify-between">
+
+            <h2 className="text-sm font-medium text-desk-text">1. Firearm Photos ({photoCount}/{MAX_PHOTOS})</h2>
+
+
+            {photoSlots.length < MAX_PHOTOS && (
+
+              <button type="button" onClick={addOptionalSlot} className="text-xs text-desk-accent hover:underline">+ Add photo slot</button>
+
+            )}
+
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+            {photoSlots.map((file, idx) => (
+
+              <div key={idx} className="rounded border border-desk-border bg-desk-bg p-2.5 text-xs">
+
+                <div className="flex items-center justify-between text-desk-muted">
+
+                  <span>{SLOT_LABELS[idx] ?? `Photo ${idx + 1}`}</span>
+
+                  {(file || idx >= MIN_PHOTOS) && (
+
+                    <button type="button" onClick={() => removeOptionalSlot(idx)} className="text-red-400 hover:underline">Remove</button>
+
                   )}
+
                 </div>
-                {convertingSlot === index ? (
-                  <p className="mt-2 text-xs text-desk-muted">Converting photo to JPEG…</p>
-                ) : file ? (
-                  <p className="mt-2 truncate text-sm font-medium text-desk-text">
-                    ✓ Ready: {file.name}
-                  </p>
-                ) : (
-                  <p className="mt-2 text-xs text-desk-nogo">No photo chosen yet</p>
-                )}
+
+                <input type="file" accept="image/*" onChange={(e) => void onPickPhoto(idx, e.target.files?.[0] ?? null)} className="mt-1.5 block w-full text-xs text-desk-text" />
+
+                {convertingSlot === idx && <p className="mt-1 text-amber-400">Converting photo…</p>}
+
+                {file && convertingSlot !== idx && <p className="mt-1 truncate text-emerald-400">Ready: {file.name}</p>}
+
               </div>
-            );
-          })}
-          {photoSlots.length < MAX_PHOTOS ? (
-            <button
-              type="button"
-              onClick={addOptionalSlot}
-              className="text-sm font-medium text-desk-accent underline"
-            >
-              + Add another photo
-            </button>
-          ) : null}
-          <p
-            className={`text-sm font-medium ${
-              photosOk ? "text-desk-muted" : "text-desk-nogo"
-            }`}
-          >
-            Photos ready: {photoCount} / {MIN_PHOTOS} minimum (max {MAX_PHOTOS})
-            {!photosOk ? " — fill the required boxes to enable submit" : ""}
-          </p>
-        </fieldset>
 
-        <div className="grid grid-cols-1 gap-3">
-          <label className="block text-xs font-medium uppercase tracking-wide text-desk-muted">
-            Your name *
-            <input
-              required
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              className="mt-1 w-full rounded border border-desk-border bg-desk-panel px-3 py-2 text-sm text-desk-text"
-            />
-          </label>
-          <label className="block text-xs font-medium uppercase tracking-wide text-desk-muted">
-            Email *
-            <input
-              required
-              type="email"
-              value={customerEmail}
-              onChange={(e) => setCustomerEmail(e.target.value)}
-              className="mt-1 w-full rounded border border-desk-border bg-desk-panel px-3 py-2 text-sm text-desk-text"
-            />
-          </label>
-          <label className="block text-xs font-medium uppercase tracking-wide text-desk-muted">
-            Phone *
-            <input
-              required
-              type="tel"
-              value={customerPhone}
-              onChange={(e) => setCustomerPhone(e.target.value)}
-              className="mt-1 w-full rounded border border-desk-border bg-desk-panel px-3 py-2 text-sm text-desk-text"
-            />
-          </label>
-          <label className="block text-xs font-medium uppercase tracking-wide text-desk-muted">
-            Notes
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={3}
-              className="mt-1 w-full rounded border border-desk-border bg-desk-panel px-3 py-2 text-sm text-desk-text"
-              placeholder="Condition, accessories, etc."
-            />
-          </label>
-        </div>
+            ))}
 
-        {SITE_KEY ? <div id="cf-turnstile" className="pt-1" /> : null}
+          </div>
 
-        {error ? <p className="text-sm text-desk-nogo">{error}</p> : null}
+          {(identifying || aiStatus) && (
 
-        <button
-          type="submit"
-          disabled={submitting || !photosOk || convertingSlot !== null}
-          className="w-full rounded-md bg-desk-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-        >
-          {submitting
-            ? "Submitting…"
-            : !photosOk
-              ? `Add ${MIN_PHOTOS - photoCount} more photo${MIN_PHOTOS - photoCount === 1 ? "" : "s"} to submit`
-              : "Submit trade-in request"}
-        </button>
-        <p className="text-center text-[11px] text-desk-muted">
-          By submitting you confirm the information is accurate. Estimate is informational only.
-        </p>
-        <p className="text-center text-sm">
-          <a
-            href="https://www.modulargunworks.com/"
-            className="font-medium text-desk-muted underline hover:text-desk-text"
-          >
-            Cancel and return to the website
-          </a>
-        </p>
+            <div className="mt-3 rounded border border-desk-accent/40 bg-desk-accent/10 px-3 py-2 text-xs text-desk-text">
+
+              {identifying ? "Scanning firearm photos with Vision AI…" : aiStatus}
+
+            </div>
+
+          )}
+
+        </section>
+
+
+
+
+        <section className="rounded-lg border border-desk-border bg-desk-surface p-4 space-y-3">
+
+          <h2 className="text-sm font-medium text-desk-text">2. Firearm Details</h2>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+            <input required value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} placeholder="Manufacturer (e.g. Glock, Sig Sauer) *" className="rounded border border-desk-border bg-desk-bg px-3 py-2 text-sm text-desk-text" />
+
+            <input required value={model} onChange={(e) => setModel(e.target.value)} placeholder="Model / Variant (e.g. G19 Gen 5 MOS) *" className="rounded border border-desk-border bg-desk-bg px-3 py-2 text-sm text-desk-text" />
+
+            <input value={caliber} onChange={(e) => setCaliber(e.target.value)} placeholder="Caliber (e.g. 9mm, .308 Win)" className="rounded border border-desk-border bg-desk-bg px-3 py-2 text-sm text-desk-text" />
+
+            <input value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} placeholder="Serial number (optional)" className="rounded border border-desk-border bg-desk-bg px-3 py-2 text-sm text-desk-text" />
+
+          </div>
+
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Condition, box/magazines, optics, upgrades…" className="w-full rounded border border-desk-border bg-desk-bg px-3 py-2 text-sm text-desk-text" />
+
+          {(estimating || estimate) && (
+
+            <div className="rounded border border-desk-border bg-desk-bg p-3 text-xs">
+
+              {estimating ? <p className="text-desk-muted">Checking recent market comps…</p> : estimate && (
+
+                <div className="space-y-2">
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+
+                    <div className="rounded border border-desk-border/70 bg-desk-surface p-2.5">
+
+                      <div className="text-[11px] uppercase tracking-wide text-desk-muted">Est. Fair Market Value</div>
+
+                      <div className="mt-0.5 text-base font-semibold text-desk-text">
+
+                        {estimate.fmvMedian != null ? `$${estimate.fmvMedian.toFixed(0)}` : "Pending review"}
+
+                        {estimate.fmvLow != null && estimate.fmvHigh != null && (
+
+                          <span className="ml-1.5 text-xs font-normal text-desk-muted">(${estimate.fmvLow.toFixed(0)}–${estimate.fmvHigh.toFixed(0)})</span>
+
+                        )}
+
+                      </div>
+
+                    </div>
+
+                    <div className="rounded border border-emerald-500/40 bg-emerald-500/10 p-2.5">
+
+                      <div className="text-[11px] uppercase tracking-wide text-emerald-300">Est. Modular Gunworks Offer</div>
+
+                      <div className="mt-0.5 text-base font-semibold text-emerald-300">
+
+                        {estimate.estimateP25 != null ? `$${estimate.estimateP25.toFixed(0)}` : "Manual quote"}
+
+                      </div>
+
+                    </div>
+
+                  </div>
+
+                  <p className="text-desk-muted">{estimate.message}</p>
+
+                </div>
+
+              )}
+
+            </div>
+
+          )}
+
+        </section>
+
+
+
+
+        <section className="rounded-lg border border-desk-border bg-desk-surface p-4 space-y-3">
+
+          <h2 className="text-sm font-medium text-desk-text">3. Contact Information</h2>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+
+            <input required value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Your name *" className="rounded border border-desk-border bg-desk-bg px-3 py-2 text-sm text-desk-text" />
+
+            <input required type="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="Email *" className="rounded border border-desk-border bg-desk-bg px-3 py-2 text-sm text-desk-text" />
+
+            <input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="Phone (optional)" className="rounded border border-desk-border bg-desk-bg px-3 py-2 text-sm text-desk-text" />
+
+          </div>
+
+          {SITE_KEY && <div id="cf-turnstile" className="pt-1" />}
+
+          {error && <p className="text-xs text-red-400">{error}</p>}
+
+          <button type="submit" disabled={submitting || !photosOk} className="w-full rounded-md bg-desk-accent px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50">
+
+            {submitting ? "Submitting…" : photosOk ? "Submit Trade-In Request" : `Add at least ${MIN_PHOTOS} photos to submit`}
+
+          </button>
+
+        </section>
+
       </form>
+
     </main>
+
   );
+
 }
+

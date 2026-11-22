@@ -13,6 +13,7 @@ const PUBLIC_PATHS = [
   "/api/auth/logout",
   "/api/auth/status",
   "/api/trade-in/estimate",
+  "/api/trade-in/identify",
   "/api/trade-in/submit",
   "/manifest.webmanifest",
   "/sw.js",
@@ -29,7 +30,7 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Public trade-in form only — inbox stays auth-gated.
-  if (pathname === "/trade-in" || pathname === "/api/trade-in/estimate" || pathname === "/api/trade-in/submit") {
+  if (pathname === "/trade-in" || pathname === "/api/trade-in/estimate" || pathname === "/api/trade-in/identify" || pathname === "/api/trade-in/submit") {
     return NextResponse.next();
   }
   // HEIC→JPEG converter used by the public trade-in form (must not require desk login).

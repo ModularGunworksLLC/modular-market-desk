@@ -11,82 +11,101 @@ import {
   type DeskDealerDefaults,
 } from "@/lib/desk-defaults";
 
-const NAV = [
-  { href: "/", label: "Markets" },
-  { href: "/evaluate", label: "Evaluate" },
-  { href: "/catalog", label: "Catalog" },
-  { href: "/batch", label: "Batch" },
-  { href: "/deals", label: "Wholesale" },
-  { href: "/trade-in/inbox", label: "Trade-ins" },
-  { href: "/import", label: "Import" },
+
+const WORKSPACES = [
+
+  { id: "desk", label: "Desk", href: "/", tabs: [{ href: "/", label: "Markets" }, { href: "/evaluate", label: "Evaluate" }] },
+
+  { id: "sourcing", label: "Sourcing", href: "/batch", tabs: [{ href: "/batch", label: "Auction Batch" }, { href: "/deals", label: "Wholesale" }] },
+
+  { id: "tradeins", label: "Trade-Ins", href: "/trade-in/inbox", tabs: [{ href: "/trade-in/inbox", label: "Inbox & Closed Deals" }, { href: "/trade-in", label: "Public Form" }] },
+
+  { id: "warehouse", label: "Data Warehouse", href: "/catalog", tabs: [{ href: "/catalog", label: "Catalog & Comps" }, { href: "/import", label: "Import & Sync" }] },
+
 ] as const;
 
+
+
 function NavLink({ href, label, active }: { href: string; label: string; active: boolean }) {
-  return (
-    <Link
-      href={href}
-      className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
-        active
-          ? "bg-desk-accent/20 text-desk-text"
-          : "text-desk-muted hover:bg-desk-panel2 hover:text-desk-text"
-      }`}
-    >
-      {label}
-    </Link>
-  );
+
+  return <Link href={href} className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition ${active ? "bg-desk-accent/20 text-desk-text" : "text-desk-muted hover:bg-desk-panel2 hover:text-desk-text"}`}>{label}</Link>;
+
 }
 
+
+
+
 export function AppShell({ children }: { children: React.ReactNode }) {
+
   const pathname = usePathname();
+
   const isLogin = pathname === "/login";
+
   const isPublicTradeIn = pathname === "/trade-in";
+
   const [open, setOpen] = useState(false);
+
   const [defaults, setDefaults] = useState<DeskDealerDefaults>(defaultDealerDefaults);
+
   const [savedFlash, setSavedFlash] = useState(false);
 
-  useEffect(() => {
-    setDefaults(loadDealerDefaults());
-  }, []);
+  useEffect(() => { setDefaults(loadDealerDefaults()); }, []);
 
   function persist(next: DeskDealerDefaults) {
-    setDefaults(next);
-    saveDealerDefaults(next);
-    setSavedFlash(true);
+
+    setDefaults(next); saveDealerDefaults(next); setSavedFlash(true);
+
     window.setTimeout(() => setSavedFlash(false), 1200);
+
     window.dispatchEvent(new CustomEvent("desk-defaults-changed", { detail: next }));
+
   }
 
-  if (isLogin || isPublicTradeIn) {
-    return <>{children}</>;
-  }
+  if (isLogin || isPublicTradeIn) return <>{children}</>;
+
+  const activeWs = WORKSPACES.find((w) => w.tabs.some((t) => (t.href === "/" ? pathname === "/" : pathname.startsWith(t.href)))) ?? WORKSPACES[0];
+
 
   return (
+
     <div className="min-h-screen">
+
       <header className="sticky top-0 z-40 border-b border-desk-border bg-desk-bg/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-3 px-4 py-3">
+
+        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <Link href="/" className="text-sm font-semibold tracking-tight text-desk-text">
-              Gun Value Desk
-            </Link>
+
+            <Link href="/" className="text-sm font-semibold tracking-tight text-desk-text">Gun Value Desk</Link>
+
             <nav className="flex flex-wrap items-center gap-1">
-              {NAV.map((item) => (
-                <NavLink
-                  key={item.href}
-                  href={item.href}
-                  label={item.label}
-                  active={item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)}
-                />
-              ))}
+
+              {WORKSPACES.map((ws) => <NavLink key={ws.id} href={ws.href} label={ws.label} active={ws.id === activeWs.id} />)}
+
             </nav>
+
           </div>
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="rounded-md border border-desk-border bg-desk-panel2 px-3 py-1.5 text-xs font-medium text-desk-text hover:border-desk-accent"
-          >
-            Settings
-          </button>
+
+          <button type="button" onClick={() => setOpen(true)} className="rounded-md border border-desk-border bg-desk-panel2 px-3 py-1.5 text-xs font-medium text-desk-text hover:border-desk-accent">Settings</button>
+
         </div>
+
+        <div className="border-t border-desk-border/60 bg-desk-panel/60">
+
+          <div className="mx-auto flex max-w-[1800px] items-center gap-1 px-4 py-1.5">
+
+            {activeWs.tabs.map((tab) => {
+
+              const isTabActive = tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
+
+              return <Link key={tab.href} href={tab.href} className={`rounded px-2.5 py-1 text-[11px] font-medium transition ${isTabActive ? "bg-desk-panel2 text-desk-text ring-1 ring-desk-border" : "text-desk-muted hover:text-desk-text"}`}>{tab.label}</Link>;
+
+            })}
+
+          </div>
+
+        </div>
+
       </header>
 
       {children}

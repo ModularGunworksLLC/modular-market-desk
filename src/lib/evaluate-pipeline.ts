@@ -22,6 +22,7 @@ import { filterOutlierPrices, type CompFilterMeta } from "@/lib/comp-filter";
 import { deskModeId, resolveDeskMode, type DeskMode } from "@/lib/desk-mode";
 import { getMarketToken } from "@/lib/connections";
 import { redactSecrets } from "@/lib/vault";
+import { appendOaSoldComps, querySupplementarySoldComps } from "@/lib/historical-warehouse";
 import { db } from "@/lib/db";
 import { valuations } from "@/lib/db/schema";
 import { buildDealInsights, type DealInsights } from "@/lib/deal-insights";
@@ -262,6 +263,7 @@ export async function runEvaluation(
         soldListings = market.soldRows;
         askingListings = market.askingRows;
         compMeta = market.compMeta;
+        void appendOaSoldComps({ condition: body.gba.condition === "New" ? "NEW" : "USED", modelId: body.gba.modelId, caliberId: body.gba.caliberId }, market.soldRows).catch(() => {});
         sourceStatus.gba = `live OA (${sold.count} sold, ${asking.count} asking)`;
       } catch (err) {
         if (local) {
@@ -360,6 +362,7 @@ export async function runEvaluation(
               compMeta = market.compMeta;
               resolved = true;
               const s = market.selection;
+              void appendOaSoldComps({ condition: s.conditionKey, modelId: s.modelId, caliberId: s.caliberId }, market.soldRows).catch(() => {});
               sourceStatus.gba = `live auto: ${s.manufacturer} ${s.model}${s.caliber ? ` ${s.caliber}` : ""} (${s.conditionParam}, score ${s.score.toFixed(0)}) - ${sold.count} sold, ${asking.count} asking`;
             } else {
               sourceStatus.gba = "no catalog match for this manufacturer/model";
@@ -402,6 +405,45 @@ export async function runEvaluation(
 
   if (compMeta) {
     sourceStatus.comps = compMeta.decisionNote;
+  }
+  if (sold.count < 5 && enriched.manufacturer && enriched.model) {
+
+    try {
+
+      const supp = await querySupplementarySoldComps({
+
+        manufacturer: enriched.manufacturer,
+
+        model: enriched.model,
+
+        caliber: enriched.caliber || undefined,
+
+        upc: enriched.upc || undefined,
+
+        condition: compCondition,
+
+      });
+
+      if (supp.length > 0) {
+
+        const merged = [...soldListings.map((r) => r.price), ...supp.map((r) => r.price)];
+
+        sold = summarize(filterOutlierPrices(merged).filtered);
+
+        soldListings = [
+
+          ...soldListings,
+
+          ...supp.map((r) => ({ price: r.price, salesDate: r.salesDate, listingType: r.listingType, title: r.title })),
+
+        ];
+
+        sourceStatus.supplementary = `blended ${supp.length} historical/TGV sold comps (total n=${sold.count})`;
+
+      }
+
+    } catch { /* ignore */ }
+
   }
 
   // Prefer recent sold windows from the local bank when sample size allows.

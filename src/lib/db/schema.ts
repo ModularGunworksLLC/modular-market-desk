@@ -329,6 +329,7 @@ export const oaMarketStats = sqliteTable(
   "oa_market_stats",
   {
     id: id(),
+    compHash: text("comp_hash"),
     condition: text("condition").notNull(), // NEW | USED
     manufacturerId: integer("manufacturer_id").notNull(),
     manufacturer: text("manufacturer").notNull(),
@@ -376,6 +377,7 @@ export const oaSoldComps = sqliteTable(
   "oa_sold_comps",
   {
     id: id(),
+    compHash: text("comp_hash"),
     condition: text("condition").notNull(),
     modelId: integer("model_id").notNull(),
     caliberId: integer("caliber_id").notNull(),
@@ -388,6 +390,7 @@ export const oaSoldComps = sqliteTable(
       .default(sql`(unixepoch())`),
   },
   (t) => ({
+    hashUx: uniqueIndex("oa_sold_comps_hash_ux").on(t.compHash),
     leafIdx: index("oa_sold_comps_leaf_idx").on(t.condition, t.modelId, t.caliberId),
     priceIdx: index("oa_sold_comps_price_idx").on(t.price),
   }),
@@ -564,3 +567,62 @@ export type TradeInRequest = typeof tradeInRequests.$inferSelect;
 export type NewTradeInRequest = typeof tradeInRequests.$inferInsert;
 export type TradeInPhoto = typeof tradeInPhotos.$inferSelect;
 export type NewTradeInPhoto = typeof tradeInPhotos.$inferInsert;
+
+
+
+/** Append-only multi-source historical comp warehouse (OA, GunBroker CSV, TGV, closed deals). */
+
+export const historicalComps = sqliteTable(
+
+  "historical_comps",
+
+  {
+
+    id: id(),
+
+    dedupeHash: text("dedupe_hash").notNull(),
+
+    source: text("source").notNull(),
+
+    manufacturer: text("manufacturer").notNull(),
+
+    model: text("model").notNull(),
+
+    caliber: text("caliber").notNull().default(""),
+
+    condition: text("condition").notNull().default("used"),
+
+    upc: text("upc"),
+
+    mpn: text("mpn"),
+
+    price: real("price").notNull(),
+
+    isSold: integer("is_sold", { mode: "boolean" }).notNull().default(true),
+
+    salesDate: text("sales_date").notNull().default(""),
+
+    listingType: text("listing_type").notNull().default(""),
+
+    title: text("title").notNull().default(""),
+
+    url: text("url"),
+
+    syncedAt: integer("synced_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
+
+  },
+
+  (t) => ({
+
+    dedupeUx: uniqueIndex("historical_comps_dedupe_ux").on(t.dedupeHash),
+
+    mfrModelIdx: index("historical_comps_mfr_model_idx").on(t.manufacturer, t.model),
+
+    upcIdx: index("historical_comps_upc_idx").on(t.upc),
+
+    sourceIdx: index("historical_comps_source_idx").on(t.source),
+
+  }),
+
+);
+

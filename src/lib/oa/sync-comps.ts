@@ -10,6 +10,7 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { summarize } from "@/lib/arbitrage/stats";
 import { GbaApiClient } from "@/lib/gba/client";
+import { appendOaSoldComps } from "@/lib/historical-warehouse";
 import { db } from "@/lib/db";
 import { oaCatalog, oaMarketStats, oaSoldComps, oaSyncRuns } from "@/lib/db/schema";
 
@@ -257,38 +258,15 @@ export async function syncOaComps(opts: {
           }),
         ]);
 
-        const soldStats = summarize(soldRows.map((r) => r.price));
         const askingStats = summarize(askingRows.map((r) => r.price));
 
-        await db
-          .delete(oaSoldComps)
-          .where(
-            and(
-              eq(oaSoldComps.condition, leaf.condition),
-              eq(oaSoldComps.modelId, leaf.modelId),
-              eq(oaSoldComps.caliberId, leaf.caliberId),
-            ),
-          );
+        await appendOaSoldComps({ condition: leaf.condition, modelId: leaf.modelId, caliberId: leaf.caliberId }, soldRows, syncStarted);
 
-        if (soldRows.length) {
-          const chunk = 200;
-          for (let i = 0; i < soldRows.length; i += chunk) {
-            const slice = soldRows.slice(i, i + chunk);
-            await db.insert(oaSoldComps).values(
-              slice.map((r) => ({
-                id: randomUUID(),
-                condition: leaf.condition,
-                modelId: leaf.modelId,
-                caliberId: leaf.caliberId,
-                price: r.price,
-                salesDate: r.salesDate ?? "",
-                listingType: r.listingType ?? "",
-                title: r.title ?? "",
-                syncedAt: syncStarted,
-              })),
-            );
-          }
-        }
+        const allLeaf = await db.select({ price: oaSoldComps.price }).from(oaSoldComps).where(and(eq(oaSoldComps.condition, leaf.condition), eq(oaSoldComps.modelId, leaf.modelId), eq(oaSoldComps.caliberId, leaf.caliberId)));
+
+        const soldStats = summarize(allLeaf.length ? allLeaf.map((r) => r.price) : soldRows.map((r) => r.price));
+
+
 
         const soldSamples = soldRows.slice(0, SAMPLE_SOLD).map((r) => ({
           price: r.price,
