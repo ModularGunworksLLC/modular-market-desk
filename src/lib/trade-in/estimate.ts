@@ -27,11 +27,11 @@ export function tradeInTargetProfit(): number {
 
   const raw = process.env.TRADE_IN_TARGET_PROFIT;
 
-  if (raw == null || raw.trim() === "") return 100;
+  if (raw == null || raw.trim() === "") return 50;
 
   const v = Number(raw);
 
-  return Number.isFinite(v) && v >= 0 ? v : 100;
+  return Number.isFinite(v) && v >= 0 ? v : 50;
 
 }
 

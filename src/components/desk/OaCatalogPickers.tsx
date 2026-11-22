@@ -62,18 +62,13 @@ export function OaCatalogPickers({ condition, resetKey, onPick }: Props) {
       .then(async (r) => {
         const j = (await r.json()) as { ok?: boolean; items?: CatalogItem[]; error?: string };
         if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-        setManufacturers(j.items ?? []);
-        if (!(j.items?.length)) {
+        const list=j.items ?? []; setManufacturers(list);
+        if (!list.length) {
           setError("No OA catalog in local DB yet — run Sync everything on Import.");
         }
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false));
-    setMfrId("");
-    setModelId("");
-    setCaliberId("");
-    setModels([]);
-    setCalibers([]);
     lastPickKey.current = "";
   }, [cond, resetKey]);
 
