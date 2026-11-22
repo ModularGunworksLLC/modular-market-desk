@@ -17,6 +17,7 @@ import {
 } from "@/lib/auctions/bid-increments";
 import type { BatchResultRow } from "@/lib/batch/types";
 import { classifyLotTitle, lotKindLabel } from "@/lib/auctions/lot-kind";
+import { classifyLotTitle, lotKindLabel } from "@/lib/auctions/lot-kind";
 import { sanitizeBatchRowIdentity } from "@/lib/batch/sanitize-identity";
 import { runEvaluation } from "@/lib/evaluate-pipeline";
 import { vendorLabel } from "@/lib/tracked-vendors";
@@ -172,6 +173,8 @@ export async function evaluateBatchRow(
     error: null,
   };
 
+  const kind = classifyLotTitle(row.lotTitle || label, { category: row.category });
+  if (kind !== "firearm") return { ...base, verdict: "NO-GO", matchNote: `Skipped (${lotKindLabel(kind)})` };
   const kind = classifyLotTitle(row.lotTitle || label, { category: row.category });
   if (kind !== "firearm") return { ...base, verdict: "NO-GO", matchNote: `Skipped (${lotKindLabel(kind)})` };
   const actionHammer = nextBid ?? row.currentBid ?? 0;

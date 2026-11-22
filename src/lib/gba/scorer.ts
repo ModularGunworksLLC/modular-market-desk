@@ -308,6 +308,8 @@ function escapeRegExp(text: string): string {
 const CALIBER_ALIAS_GROUPS: string[][] = [
   ["22-250", "22 250", ".22-250", "22250"],
   ["22 hornet", ".22 hornet", "22hornet"],
+  ["300 win mag", "300 win", ".300 win", ".300 win mag", "300 winchester magnum"],
+  ["300 rum", ".300 rum", "300 remington ultra mag", "300 ultra mag"],
   ["7mm rem mag", "7mm remington magnum", "7mm remington mag", "7mm rem mag", "7mm rem", "7 mm rem mag", "7mm mag"],
   ["7mm-08", "7mm 08", "7mm08", "7mm-08 rem"],
   ["35 rem", ".35 rem", "35 remington", ".35 remington"],
