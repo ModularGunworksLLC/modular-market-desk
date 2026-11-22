@@ -167,8 +167,7 @@ export default function DeskPage() {
         manufacturer: j.manufacturer || f.manufacturer,
         model: j.model || f.model,
         caliber: j.caliber || f.caliber,
-        mpn: j.mpn || f.mpn,
-      }));
+        mpn: j.mpn || f.mpn, gbaModelId: "", gbaCaliberId: "" })); setTimeout(() => document.querySelector<HTMLFormElement>("form")?.requestSubmit(), 450);
     } catch {
       /* optional prefill */
     }
@@ -568,7 +567,7 @@ export default function DeskPage() {
             </p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {userRole !== "admin" && (<OaCatalogPickers condition={isVendor ? "new" : isTradeIn ? "used" : form.condition} onPick={(sel) => setForm((f) => ({ ...f, manufacturer: sel.manufacturer, model: sel.model, caliber: sel.caliber, gbaModelId: String(sel.modelId), gbaCaliberId: String(sel.caliberId), condition: sel.condition === "NEW" ? "new" : "used" }))} />)}
+            {userRole !== "admin" && (<OaCatalogPickers externalPick={{ manufacturer: form.manufacturer, model: form.model, caliber: form.caliber }} condition={isVendor ? "new" : isTradeIn ? "used" : form.condition} onPick={(sel) => setForm((f) => ({ ...f, manufacturer: sel.manufacturer, model: sel.model, caliber: sel.caliber, gbaModelId: String(sel.modelId), gbaCaliberId: String(sel.caliberId), condition: sel.condition === "NEW" ? "new" : "used" }))} />)}
             {userRole === "admin" && (<><FieldHint
               label="Make"
               hint="Manufacturer / brand as on the gun."
