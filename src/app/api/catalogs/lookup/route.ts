@@ -1,3 +1,5 @@
+import { cookies, headers } from "next/headers";
+import { DESK_AUTH_COOKIE, DESK_USER_COOKIE, getDeskAuthContext } from "@/lib/desk-auth";
 /**
  * GET /api/catalogs/lookup?upc=
  * Prefill desk identity fields from any uploaded distributor catalog row.
@@ -27,7 +29,7 @@ function inferMpn(row: {
   return "";
 }
 
-export async function GET(request: Request): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> { const __c=await cookies(),__h=await headers(),__ctx=await getDeskAuthContext({cookieToken:__c.get(DESK_AUTH_COOKIE)?.value,userCookie:__c.get(DESK_USER_COOKIE)?.value,authorizationHeader:__h.get("authorization")});
   const upc = cleanUpc(new URL(request.url).searchParams.get("upc") ?? "");
   if (!upc) {
     return NextResponse.json({ error: "upc query param required" }, { status: 400 });
@@ -46,7 +48,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     model: row.model,
     caliber: row.caliber ?? "",
     mpn: inferMpn(row),
-    dealerPrice: row.dealerPrice,
+    dealerPrice: __ctx.role==="admin"?row.dealerPrice:null,
     vendorName: row.vendorName,
     description: row.description,
   });

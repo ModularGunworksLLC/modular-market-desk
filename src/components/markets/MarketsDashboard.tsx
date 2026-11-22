@@ -112,7 +112,7 @@ export function MarketsDashboard() {
   const [category, setCategory] = useState<MarketsCategoryFilter>("all");
   const [data, setData] = useState<MarketsSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading,setLoading]=useState(true),[pendingTi,setPendingTi]=useState(0),[whTotal,setWhTotal]=useState<number|null>(null);useEffect(()=>{fetch("/api/trade-in/requests").then(r=>r.json()).then(d=>{if(Array.isArray(d?.items))setPendingTi(d.items.filter((i:{status?:string})=>i.status==="submitted").length);}).catch(()=>{});},[]);
 
   useEffect(() => {
     setMounted(true);
@@ -148,7 +148,7 @@ export function MarketsDashboard() {
   if (!mounted) {
     return (
       <main className="mx-auto max-w-[1800px] px-4 py-6">
-        <h1 className="text-lg font-semibold tracking-tight">Markets</h1>
+        <h1 className="text-lg font-semibold tracking-tight">Dashboard</h1>
         <p className="mt-2 text-sm text-desk-muted">Loading market aggregates…</p>
       </main>
     );
@@ -166,18 +166,7 @@ export function MarketsDashboard() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link
-            href="/evaluate"
-            className="rounded-md border border-desk-border bg-desk-panel2 px-3 py-1.5 text-xs font-medium text-desk-text hover:border-desk-accent"
-          >
-            Open Evaluate
-          </Link>
-          <Link
-            href="/batch"
-            className="rounded-md border border-desk-border bg-desk-panel2 px-3 py-1.5 text-xs font-medium text-desk-text hover:border-desk-accent"
-          >
-            Open Batch
-          </Link>
+          
           <Link
             href="/import"
             className="rounded-md border border-desk-border bg-desk-panel2 px-3 py-1.5 text-xs font-medium text-desk-text hover:border-desk-accent"
@@ -229,7 +218,7 @@ export function MarketsDashboard() {
             {loading && <span className="text-[10px] text-desk-muted">Refreshing…</span>}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <Stat label="Leaves" value={intFmt(cov.leafCount)} />
+            <Stat label="Pending Trade-Ins" value={intFmt(pendingTi)} /><Stat label="Warehouse Comps" value={intFmt(cov.soldCompRows)} />
             <Stat label="With solds" value={intFmt(cov.leavesWithSolds)} />
             <Stat label="Active 30d" value={intFmt(cov.leavesWith30d)} />
             <Stat label="Active 90d" value={intFmt(cov.leavesWith90d)} />

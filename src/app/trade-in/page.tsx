@@ -220,6 +220,7 @@ export default function TradeInPage() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 
   const [convertingSlot, setConvertingSlot] = useState<number | null>(null);
+  const [previewUrls, setPreviewUrls] = useState<(string | null)[]>([null, null]);
 
 
 
@@ -310,6 +311,7 @@ export default function TradeInPage() {
       nextSlots[index] = jpeg;
 
       setPhotoSlots(nextSlots);
+      setPreviewUrls((prev) => { const u = [...prev]; if (u[index]) URL.revokeObjectURL(u[index]!); u[index] = URL.createObjectURL(jpeg); return u; });
 
       if (index === 0 || (index === 1 && !manufacturer.trim())) {
 
@@ -342,8 +344,9 @@ export default function TradeInPage() {
 
     setPhotoSlots((prev) => {
 
-      if (index < MIN_PHOTOS) { const next = [...prev]; next[index] = null; return next; }
+      if (index < MIN_PHOTOS) { const next = [...prev]; next[index] = null; setPreviewUrls((u) => { const c = [...u]; if (c[index]) URL.revokeObjectURL(c[index]!); c[index] = null; return c; }); return next; }
 
+      setPreviewUrls((u) => { if (u[index]) URL.revokeObjectURL(u[index]!); return u.filter((_, i) => i !== index); });
       return prev.filter((_, i) => i !== index);
 
     });
@@ -528,7 +531,7 @@ export default function TradeInPage() {
 
                 {convertingSlot === idx && <p className="mt-1 text-amber-400">Converting photo…</p>}
 
-                {file && convertingSlot !== idx && <p className="mt-1 truncate text-emerald-400">Ready: {file.name}</p>}
+                {file && convertingSlot !== idx && (<div className="mt-1.5 flex items-center gap-2">{previewUrls[idx] && <img src={previewUrls[idx]!} alt={file.name} className="h-12 w-12 rounded border border-desk-border object-cover" />}<p className="truncate text-emerald-400">Ready: {file.name}</p></div>)}
 
               </div>
 

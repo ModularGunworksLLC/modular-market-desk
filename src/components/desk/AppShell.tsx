@@ -12,7 +12,7 @@ import {
 } from "@/lib/desk-defaults";
 
 
-const WORKSPACES = [
+const ADMIN_WS=[{id:"dash",label:"Dashboard",href:"/",tabs:[{href:"/",label:"Dashboard"}]},{id:"eval",label:"Evaluate",href:"/evaluate",tabs:[{href:"/evaluate",label:"Evaluate"}]},{id:"batch",label:"Auction Batch",href:"/batch",tabs:[{href:"/batch",label:"Auction Batch"}]},{id:"tib",label:"Trade-In Batch",href:"/trade-in/batch",tabs:[{href:"/trade-in/batch",label:"Trade-In Batch"}]},{id:"inbox",label:"Trade-In Inbox",href:"/trade-in/inbox",tabs:[{href:"/trade-in/inbox",label:"Trade-In Inbox"},{href:"/trade-in",label:"Public Form"}]},{id:"wh",label:"Data Warehouse",href:"/catalog",tabs:[{href:"/catalog",label:"Catalog & Comps"},{href:"/import",label:"Import & Sync"}]},{id:"users",label:"Users",href:"/admin/users",tabs:[{href:"/admin/users",label:"Users"}]}];const PRO_WS=[{id:"dash",label:"Dashboard",href:"/",tabs:[{href:"/",label:"Dashboard"}]},{id:"eval",label:"Evaluate",href:"/evaluate",tabs:[{href:"/evaluate",label:"Evaluate"}]},{id:"batch",label:"Auction Batch",href:"/batch",tabs:[{href:"/batch",label:"Auction Batch"}]},{id:"tib",label:"Trade-In Batch",href:"/trade-in/batch",tabs:[{href:"/trade-in/batch",label:"Trade-In Batch"}]}];const USER_WS=[{id:"eval",label:"Evaluate",href:"/evaluate",tabs:[{href:"/evaluate",label:"Evaluate"}]},{id:"tib",label:"Trade-In Batch",href:"/trade-in/batch",tabs:[{href:"/trade-in/batch",label:"Trade-In Batch"}]}];const WORKSPACES = [
 
   { id: "desk", label: "Desk", href: "/", tabs: [{ href: "/", label: "Markets" }, { href: "/evaluate", label: "Evaluate" }] },
 
@@ -47,7 +47,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [defaults, setDefaults] = useState<DeskDealerDefaults>(defaultDealerDefaults);
 
-  const [savedFlash, setSavedFlash] = useState(false);
+  const [savedFlash,setSavedFlash]=useState(false),[role,setRole]=useState<"admin"|"pro"|"user">("admin"),[pendingTi,setPendingTi]=useState(0);useEffect(()=>{fetch("/api/auth/status").then(r=>r.json()).then(d=>{if(d?.role==="user"||d?.role==="pro")setRole(d.role);else{setRole("admin");fetch("/api/trade-in/requests").then(r=>r.json()).then(x=>{if(Array.isArray(x?.items))setPendingTi(x.items.filter((i:{status?:string})=>i.status==="submitted").length);}).catch(()=>{});}}).catch(()=>{});},[pathname]);
 
   useEffect(() => { setDefaults(loadDealerDefaults()); }, []);
 
@@ -63,7 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isLogin || isPublicTradeIn) return <>{children}</>;
 
-  const activeWs = WORKSPACES.find((w) => w.tabs.some((t) => (t.href === "/" ? pathname === "/" : pathname.startsWith(t.href)))) ?? WORKSPACES[0];
+  const navList=role==="user"?USER_WS:role==="pro"?PRO_WS:ADMIN_WS;const activeWs=navList.find((w) => w.tabs.some((t) => (t.href === "/" ? pathname === "/" : pathname.startsWith(t.href)))) ?? navList[0];
 
 
   return (
@@ -80,13 +80,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <nav className="flex flex-wrap items-center gap-1">
 
-              {WORKSPACES.map((ws) => <NavLink key={ws.id} href={ws.href} label={ws.label} active={ws.id === activeWs.id} />)}
+              {navList.map((ws)=><NavLink key={ws.id} href={ws.href} label={ws.id==="inbox"&&pendingTi>0?`${ws.label} (${pendingTi})`:ws.label} active={ws.id===activeWs?.id}/>)}
 
             </nav>
 
           </div>
 
-          <button type="button" onClick={() => setOpen(true)} className="rounded-md border border-desk-border bg-desk-panel2 px-3 py-1.5 text-xs font-medium text-desk-text hover:border-desk-accent">Settings</button>
+          <div className="flex items-center gap-2">{role==="admin"&&<button type="button" onClick={()=>setOpen(true)} className="rounded-md border border-desk-border bg-desk-panel2 px-3 py-1.5 text-xs font-medium text-desk-text hover:border-desk-accent">Settings</button>}<button type="button" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});window.location.href="/login";}} className="rounded-md border border-desk-border px-2.5 py-1.5 text-xs text-desk-muted hover:text-desk-text">Sign Out</button></div>
 
         </div>
 
@@ -94,7 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="mx-auto flex max-w-[1800px] items-center gap-1 px-4 py-1.5">
 
-            {activeWs.tabs.map((tab) => {
+            {(activeWs?.tabs??[]).map((tab) => {
 
               const isTabActive = tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
 

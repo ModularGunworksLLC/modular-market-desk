@@ -153,7 +153,7 @@ export default function TradeInInboxPage() {
 
         </div>
 
-        <button type="button" onClick={() => void load()} className="rounded border border-desk-border px-3 py-1.5 text-xs text-desk-text">Refresh</button>
+        <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>{void navigator.clipboard.writeText(window.location.origin+"/trade-in");setDealNotice("Copied public trade-in link!");}} className="rounded border border-desk-accent/50 bg-desk-accent/10 px-3 py-1.5 text-xs font-medium text-desk-accent">Copy Customer Link</button><a href="/trade-in" target="_blank" rel="noreferrer" className="rounded border border-desk-border bg-desk-panel2 px-3 py-1.5 text-xs text-desk-text">Open Public Form ↗</a><button type="button" onClick={() => void load()} className="rounded border border-desk-border px-3 py-1.5 text-xs text-desk-text">Refresh</button></div>
 
       </div>
 

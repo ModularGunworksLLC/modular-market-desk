@@ -83,3 +83,10 @@ export async function authorizeDeskRequest(opts: {
   }
   return false;
 }
+
+export const DESK_USER_COOKIE = "desk_user_session";
+export type DeskRole = "admin" | "pro" | "user";
+export interface DeskSessionUser { uid: string; email: string; name: string; role: DeskRole; exp: number; }
+export async function signUserSession(u: Omit<DeskSessionUser,"exp">, ttl = 1209600): Promise<string> { const sec = deskAuthSecret() ?? "dev"; const body: DeskSessionUser = { ...u, exp: Math.floor(Date.now()/1000)+ttl }; const b64 = btoa(JSON.stringify(body)); return b64 + "." + await hmacHex(sec, b64); }
+export async function verifyUserSession(tok?: string | null): Promise<DeskSessionUser | null> { const raw = (tok ?? "").trim(); const dot = raw.lastIndexOf("."); if (dot <= 0) return null; const b64 = raw.slice(0,dot), sig = raw.slice(dot+1); if (!timingSafeEqualHex(sig, await hmacHex(deskAuthSecret() ?? "dev", b64))) return null; try { const u = JSON.parse(atob(b64)) as DeskSessionUser; return u?.uid && u?.role && u.exp > Math.floor(Date.now()/1000) ? u : null; } catch { return null; } }
+export async function getDeskAuthContext(opts: { cookieToken?: string | null; userCookie?: string | null; authorizationHeader?: string | null }): Promise<{ ok: boolean; role: DeskRole; user: DeskSessionUser | null }> { const sec = deskAuthSecret(); if (!sec) return { ok: true, role: "admin", user: null }; const u = await verifyUserSession(opts.userCookie); if (u) return { ok: true, role: u.role, user: u }; if (await authorizeDeskRequest(opts)) return { ok: true, role: "admin", user: null }; return { ok: false, role: "user", user: null }; }

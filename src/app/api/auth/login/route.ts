@@ -1,53 +1,47 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
 
-import {
-  DESK_AUTH_COOKIE,
-  deskAuthEnabled,
-  deskAuthSecret,
-  mintDeskSessionToken,
-} from "@/lib/desk-auth";
+import { NextResponse } from "next/server";
+
+import { DESK_AUTH_COOKIE, DESK_USER_COOKIE, deskAuthEnabled, deskAuthSecret, mintDeskSessionToken, signUserSession } from "@/lib/desk-auth";
+
+import { authenticateUser, recordUserSession } from "@/lib/users-store";
 
 export const runtime = "nodejs";
 
-const bodySchema = z.object({
-  secret: z.string().min(1),
-});
+export async function POST(req: Request): Promise<NextResponse> {
 
-function secretsMatch(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  const b = (await req.json().catch(() => ({}))) as { secret?: string; email?: string; password?: string };
+
+  const opts = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
+
+  if (b.email && b.password) {
+
+    const auth = await authenticateUser(b.email, b.password);
+
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 401 });
+
+    const tok = await signUserSession({ uid: auth.user.id, email: auth.user.email, name: auth.user.name, role: auth.user.role });
+
+    await recordUserSession(tok, auth.user.id, auth.user.role);
+
+    const res = NextResponse.json({ ok: true, role: auth.user.role, user: auth.user });
+
+    res.cookies.set(DESK_USER_COOKIE, tok, { ...opts, maxAge: 1209600 });
+
+    return res;
+
   }
-  return diff === 0;
+
+  if (!deskAuthEnabled()) return NextResponse.json({ ok: true, role: "admin" });
+
+  const exp = deskAuthSecret()!, pres = (b.secret ?? b.password ?? "").trim();
+
+  if (!pres || pres !== exp) return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
+
+  const out = NextResponse.json({ ok: true, role: "admin" });
+
+  out.cookies.set(DESK_AUTH_COOKIE, await mintDeskSessionToken(exp), { ...opts, maxAge: 2592000 });
+
+  return out;
+
 }
 
-export async function POST(request: Request): Promise<NextResponse> {
-  if (!deskAuthEnabled()) {
-    return NextResponse.json({ ok: true, authRequired: false });
-  }
-
-  const json = await request.json().catch(() => null);
-  const parsed = bodySchema.safeParse(json);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Secret required." }, { status: 400 });
-  }
-
-  const expected = deskAuthSecret()!;
-  const presented = parsed.data.secret.trim();
-  if (!secretsMatch(presented, expected)) {
-    return NextResponse.json({ error: "Invalid desk secret." }, { status: 401 });
-  }
-
-  const token = await mintDeskSessionToken(expected);
-  const res = NextResponse.json({ ok: true, authRequired: true });
-  res.cookies.set(DESK_AUTH_COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30, // 30 days
-  });
-  return res;
-}

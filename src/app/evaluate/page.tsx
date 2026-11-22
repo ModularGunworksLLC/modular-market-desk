@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { UpcCameraScanner } from "@/components/desk/UpcCameraScanner";
+import { PhotoAiButton } from "@/components/desk/PhotoAiButton";
 import { useEffect, useMemo, useState } from "react";
 
 import { AtGlancePanel } from "@/components/desk/AtGlancePanel";
@@ -58,7 +59,7 @@ interface ApiResponse {
 }
 
 export default function DeskPage() {
-  const [workflow, setWorkflow] = useState<Workflow>("used");
+  const [workflow,setWorkflow]=useState<Workflow>("used"),[userRole,setUserRole]=useState<"admin"|"pro"|"user">("admin"),[batchAdded,setBatchAdded]=useState(false);useEffect(()=>{fetch("/api/auth/status").then(r=>r.json()).then(d=>{if(d?.role==="user"||d?.role==="pro"){setUserRole(d.role);if(d.role==="user")setUsedSubtype("tradein");}else fetch("/api/vault/status").then(r=>r.json()).then(j=>setVaultOk(Boolean(j.ok))).catch(()=>setVaultOk(false));}).catch(()=>{});},[]);
   const [usedSubtype, setUsedSubtype] = useState<UsedSubtype>("auction");
   const [liveBid, setLiveBid] = useState("");
   const [form, setForm] = useState({
@@ -143,16 +144,7 @@ export default function DeskPage() {
   const isTradeIn = usedSubtype === "tradein";
   const isUsedAuction = workflow === "used" && usedSubtype === "auction";
 
-  useEffect(() => {
-    fetch("/api/vault/status")
-      .then((r) => r.json())
-      .then((j: { ok?: boolean }) => {
-        setVaultOk(Boolean(j.ok));
-      })
-      .catch(() => {
-        setVaultOk(false);
-      });
-  }, []);
+  
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -195,15 +187,7 @@ export default function DeskPage() {
       // Used/auction: Max Bids come from sold comps — hammer is optional (check GO after).
       // Vendor: dealer price is required.
       let acquisition = 0;
-      if (isVendor) {
-        const vendorCost = parseMoneyField(form.vendorCost);
-        if (vendorCost == null || vendorCost < 0) {
-          setError("Enter a valid vendor cost.");
-          setLoading(false);
-          return;
-        }
-        acquisition = vendorCost;
-      } else {
+      if(isVendor){const vc=parseMoneyField(form.vendorCost);if(vc!=null&&vc<0){setError("Buy / vendor price cannot be negative.");setLoading(false);return;}acquisition=vc??0;} else {
         const hammer = parseMoneyField(liveBid);
         if (hammer != null && hammer < 0) {
           setError("Hammer / live bid cannot be negative.");
@@ -345,7 +329,7 @@ export default function DeskPage() {
   const responseDeskMode: DeskMode = data?.deskMode ?? deskMode;
 
   const insights = useMemo(() => {
-    if (!data?.result || !data.wholesale) return undefined;
+    if (userRole !== "admin" || !data?.result || !data.wholesale) return undefined;
     const modeId =
       data.modeId ??
       (isVendor ? "vendor" : isTradeIn ? "used-tradein" : "used-auction");
@@ -357,7 +341,7 @@ export default function DeskPage() {
       wholesale: data.wholesale,
       sourceDealer: form.sourceDealer || undefined,
     });
-  }, [data, form.sourceDealer, isVendor, isTradeIn]);
+  }, [userRole, data, form.sourceDealer, isVendor, isTradeIn]);
 
   const buyerPremiumPct = isVendor || isTradeIn ? 0 : parseMoneyFieldOrZero(form.buyerPremiumPct);
   const purchaseCardPct = isVendor || isTradeIn ? 0 : parseMoneyFieldOrZero(form.purchaseCardPct);
@@ -478,7 +462,7 @@ export default function DeskPage() {
               <tr>
                 <th className="py-1">Distributor</th>
                 <th>Product</th>
-                <th>Dealer</th>
+                <th>{userRole==="admin"?"Dealer":"MAP"}</th>{userRole!=="admin"&&<th>MSRP</th>}
                 {isDealer && <th>Save vs you</th>}
                 <th>Stock</th>
               </tr>
@@ -505,7 +489,7 @@ export default function DeskPage() {
                     <td className="max-w-[280px] truncate font-sans" title={m.productLabel ?? m.model}>
                       {m.productLabel ?? m.model}
                     </td>
-                    <td>{usd(m.dealerPrice)}</td>
+                    <td>{userRole==="admin"?usd(m.dealerPrice):m.mapPrice?usd(m.mapPrice):"—"}</td>{userRole!=="admin"&&<td>{m.msrp?usd(m.msrp):"—"}</td>}
                     {isDealer && (
                       <td className={row.savingsVsYourCost != null ? "text-desk-go font-semibold" : "text-desk-muted"}>
                         {row.savingsVsYourCost != null ? usd(row.savingsVsYourCost) : "—"}
@@ -544,70 +528,8 @@ export default function DeskPage() {
         </p>
       </div>
 
-      <div className="panel mb-4 space-y-3">
-        <h2 className="text-sm font-semibold text-desk-muted">Workflow</h2>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => selectWorkflow("used")}
-            className={`rounded-md border px-3 py-2 text-left text-xs transition ${
-              workflow === "used"
-                ? "border-desk-accent bg-desk-accent/15 text-desk-text"
-                : "border-desk-border text-desk-muted hover:border-desk-muted"
-            }`}
-          >
-            <span className="block font-semibold">Used</span>
-            <span className="mt-0.5 block text-[10px] opacity-80">OA catalog → max bid or offer</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => selectWorkflow("vendor")}
-            className={`rounded-md border px-3 py-2 text-left text-xs transition ${
-              isVendor
-                ? "border-desk-accent bg-desk-accent/15 text-desk-text"
-                : "border-desk-border text-desk-muted hover:border-desk-muted"
-            }`}
-          >
-            <span className="block font-semibold">New vendor</span>
-            <span className="mt-0.5 block text-[10px] opacity-80">Dealer ad → street vs CSV</span>
-          </button>
-        </div>
-        {workflow === "used" && (
-          <div className="space-y-2">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => selectUsedSubtype("auction")}
-                className={`rounded-md border px-2 py-1.5 text-left text-xs ${
-                  isUsedAuction
-                    ? "border-desk-accent bg-desk-accent/10 text-desk-text"
-                    : "border-desk-border text-desk-muted"
-                }`}
-              >
-                <span className="block font-semibold">Auction (max bid)</span>
-                <span className="mt-0.5 block text-[10px] opacity-80">Buyer&apos;s premium applies</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => selectUsedSubtype("tradein")}
-                className={`rounded-md border px-2 py-1.5 text-left text-xs ${
-                  isTradeIn
-                    ? "border-desk-accent bg-desk-accent/10 text-desk-text"
-                    : "border-desk-border text-desk-muted"
-                }`}
-              >
-                <span className="block font-semibold">Trade-in (max offer)</span>
-                <span className="mt-0.5 block text-[10px] opacity-80">No buyer&apos;s premium — cash offer</span>
-              </button>
-            </div>
-            <p className="text-[11px] text-desk-muted">
-              {isUsedAuction
-                ? "Auction mode: set buyer’s premium in section 3 — it lowers Max Bid."
-                : "Trade-in mode: buyer’s premium is forced to 0% (no auction house fee)."}
-            </p>
-          </div>
-        )}
-      </div>
+      <div className="panel mb-4 space-y-2"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold text-desk-muted">Workflow</h2><span className="text-[11px] text-desk-muted">{userRole==="user"?"Basic Mode":userRole==="pro"?"Pro Mode":"Staff Mode"}</span></div>{userRole==="user"?(<div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><button type="button" onClick={()=>{selectWorkflow("used");selectUsedSubtype("tradein");}} className={`rounded-md border px-3 py-2 text-left text-xs transition ${!isVendor?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">Used (Trade-In / FMV)</span><span className="mt-0.5 block text-[10px] opacity-80">Sold comps → Est. FMV &amp; typical dealer trade-in range</span></button><button type="button" onClick={()=>selectWorkflow("vendor")} className={`rounded-md border px-3 py-2 text-left text-xs transition ${isVendor?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">New (NIB MAP Check)</span><span className="mt-0.5 block text-[10px] opacity-80">Compare asking price against public MAP / MSRP</span></button></div>):(<div className="grid grid-cols-1 gap-2 sm:grid-cols-3"><button type="button" onClick={()=>{selectWorkflow("used");selectUsedSubtype("auction");}} className={`rounded-md border px-3 py-2 text-left text-xs transition ${isUsedAuction?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">Auction (Used)</span><span className="mt-0.5 block text-[10px] opacity-80">Used sold comps → max bid (buyer&apos;s premium applies)</span></button><button type="button" onClick={()=>{selectWorkflow("used");selectUsedSubtype("tradein");}} className={`rounded-md border px-3 py-2 text-left text-xs transition ${workflow==="used"&&isTradeIn?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">Trade-In (Used)</span><span className="mt-0.5 block text-[10px] opacity-80">Used sold comps → cash offer (0% buyer&apos;s premium)</span></button><button type="button" onClick={()=>selectWorkflow("vendor")} className={`rounded-md border px-3 py-2 text-left text-xs transition ${isVendor?"border-desk-accent bg-desk-accent/15 text-desk-text":"border-desk-border text-desk-muted hover:border-desk-muted"}`}><span className="block font-semibold">New / NIB</span><span className="mt-0.5 block text-[10px] opacity-80">{userRole==="pro"?"Asking price vs. MAP/MSRP & NIB street":"Fixed buy price vs. wholesale/MAP & NIB street"}</span></button></div>)}</div>
+
 
       {workflow === "used" && (
         <div className="mb-4 space-y-4">
@@ -735,7 +657,7 @@ export default function DeskPage() {
           <div className="grid grid-cols-2 gap-3">
             {isVendor && (
               <div className="col-span-2 grid gap-3 sm:grid-cols-2">
-                <div className="sm:col-span-2 flex items-end gap-2"><div className="flex-1"><FieldHint label="UPC" hint="Strongly recommended — tightens comps to your exact SKU." name="desk-upc" v={form.upc} on={set("upc")} onBlur={() => void lookupCatalogUpc(form.upc)} /></div><UpcCameraScanner onDetected={(c)=>{setForm((f)=>({...f,upc:c}));void lookupCatalogUpc(c);}} /></div>
+                <div className="sm:col-span-2 flex items-end gap-2"><div className="flex-1"><FieldHint label="UPC" hint="Strongly recommended — tightens comps to your exact SKU." name="desk-upc" v={form.upc} on={set("upc")} onBlur={() => void lookupCatalogUpc(form.upc)} /></div><UpcCameraScanner onDetected={(c)=>{setForm((f)=>({...f,upc:c}));void lookupCatalogUpc(c);}} /><PhotoAiButton onDetected={(id)=>{const m=[id.model,id.variant].filter(Boolean).join(" ").trim();setForm((f)=>({...f,manufacturer:id.manufacturer||f.manufacturer,model:m||f.model,caliber:id.caliber||f.caliber,category:id.category&&["handgun","rifle","shotgun"].includes(id.category.toLowerCase())?id.category.toLowerCase():f.category,gbaModelId:"",gbaCaliberId:""}));}} /></div>
                 <FieldHint
                   label="MPN / item #"
                   hint="Filters wrong variants."
@@ -743,7 +665,7 @@ export default function DeskPage() {
                   v={form.mpn}
                   on={set("mpn")}
                 />
-                <div className="col-span-2">
+                <div className={`col-span-2 ${userRole==="user"?"hidden":""}`}>
                   <label className="field-label">Source dealer (optional)</label>
                   <select
                     className="field-input"
@@ -760,10 +682,10 @@ export default function DeskPage() {
                 </div>
               </div>
             )}
-            {!isVendor && (<div className="col-span-2 space-y-2"><div className="flex items-end gap-2"><div className="flex-1"><label className="field-label">UPC (scan box or type)</label><input className="field-input" name="desk-upc" autoComplete="off" value={form.upc} onChange={set("upc")} onBlur={() => void lookupCatalogUpc(form.upc)} placeholder="Scan or enter UPC" /></div><UpcCameraScanner onDetected={(c)=>{setForm((f)=>({...f,upc:c}));void lookupCatalogUpc(c);}} /></div><input className="field-input" name="desk-mpn" autoComplete="off" value={form.mpn} onChange={set("mpn")} placeholder="MPN / item # (optional)" /></div>)}
+            {!isVendor && (<div className="col-span-2 space-y-2"><div className="flex items-end gap-2"><div className="flex-1"><label className="field-label">UPC (scan box or type)</label><input className="field-input" name="desk-upc" autoComplete="off" value={form.upc} onChange={set("upc")} onBlur={() => void lookupCatalogUpc(form.upc)} placeholder="Scan or enter UPC" /></div><UpcCameraScanner onDetected={(c)=>{setForm((f)=>({...f,upc:c}));void lookupCatalogUpc(c);}} /><PhotoAiButton onDetected={(id)=>{const m=[id.model,id.variant].filter(Boolean).join(" ").trim();setForm((f)=>({...f,manufacturer:id.manufacturer||f.manufacturer,model:m||f.model,caliber:id.caliber||f.caliber,category:id.category&&["handgun","rifle","shotgun"].includes(id.category.toLowerCase())?id.category.toLowerCase():f.category,gbaModelId:"",gbaCaliberId:""}));}} /></div><input className="field-input" name="desk-mpn" autoComplete="off" value={form.mpn} onChange={set("mpn")} placeholder="MPN / item # (optional)" /></div>)}
           </div>
 
-          <div className="border-t border-desk-border pt-3 space-y-3">
+          <div className={`border-t border-desk-border pt-3 space-y-3 ${userRole==="user"?"hidden":""}`}>
             <div>
               <h2 className="text-sm font-semibold text-desk-text">2. Money rules (both exits)</h2>
               <p className="mt-0.5 text-[11px] text-desk-muted">
@@ -829,7 +751,7 @@ export default function DeskPage() {
 
           <div className="border-t border-desk-border pt-3 space-y-3">
             <div>
-              <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold text-desk-text">{isVendor ? "3. Your dealer cost" : "3. Auction / buy-side (optional)"}</h2>{!isVendor && (<button type="button" onClick={()=>{selectUsedSubtype("auction");setForm((f)=>({...f,buyerPremiumPct:"0",condition:"new"}));}} className="rounded-md border border-desk-accent/50 bg-desk-accent/10 px-2.5 py-1 text-xs font-medium text-desk-accent hover:bg-desk-accent/20">Dealer NIB Preset (0% BP, New)</button>)}</div>
+              <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold text-desk-text">{isVendor?(userRole==="admin"?"3. Your dealer cost":userRole==="pro"?"3. Buy / asking price":"3. Asking / retail price (optional)"):userRole==="user"?"3. Optional details":"3. Auction / buy-side (optional)"}</h2>{userRole!=="user"&&!isVendor&&(<button type="button" onClick={()=>{selectWorkflow("used");selectUsedSubtype("auction");setForm((f)=>({...f,buyerPremiumPct:"0",condition:"new"}));}} className="rounded-md border border-desk-accent/50 bg-desk-accent/10 px-2.5 py-1 text-xs font-medium text-desk-accent hover:bg-desk-accent/20">Dealer NIB Preset (0% BP, New)</button>)}</div>
               <p className="mt-0.5 text-[11px] text-desk-muted">
                 {isVendor
                   ? "Price on the vendor ad."
@@ -841,7 +763,7 @@ export default function DeskPage() {
             <div className="grid grid-cols-2 gap-3">
               {isVendor && (
                 <FieldHint
-                  label="Dealer price ($)"
+                  label={userRole==="admin"?"Dealer price ($)":userRole==="pro"?"Buy / asking price ($)":"Asking price ($) (optional)"}
                   hint="What you would pay on this ad."
                   v={form.vendorCost}
                   on={set("vendorCost")}
@@ -1004,8 +926,7 @@ export default function DeskPage() {
                   }));
                 }}
               >
-                Use OA names in form
-              </button>
+                Use OA names in form</button><button type="button" className="ml-2 rounded-md border border-desk-accent/50 bg-desk-accent/15 px-3 py-1.5 text-xs font-medium text-desk-accent" onClick={()=>{const cur=JSON.parse(localStorage.getItem("mgw_trade_in_batch")||"[]");cur.push({id:crypto.randomUUID(),manufacturer:form.manufacturer,model:form.model,caliber:form.caliber,serialNumber:serial,fmvMedian:data.result.sold.median??data.result.sold.p25??0,offerP25:data.result.sold.p25??0});localStorage.setItem("mgw_trade_in_batch",JSON.stringify(cur));setBatchAdded(true);setTimeout(()=>setBatchAdded(false),2000);}}>{batchAdded?"Added to Trade-In Batch ✓":"+ Add to Trade-In Batch"}</button>
             </div>
           )}
 
@@ -1046,10 +967,10 @@ export default function DeskPage() {
             </div>
           )}
 
-          {r && (isVendor || sold != null) && (
+          {r && (isVendor || sold != null) && userRole==="user" && (<div className="panel space-y-3 border-desk-accent/40"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-base font-bold text-desk-text">{title}</h3><span className="rounded bg-desk-accent/15 px-2 py-0.5 text-xs font-semibold text-desk-accent">{isVendor?"NIB MAP / MSRP Check":"Used FMV & Trade-In Estimate"}</span></div>{!isVendor&&sold&&sold.count>0?(<div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><div className="rounded border border-desk-border bg-desk-panel2 p-3"><p className="text-[11px] uppercase text-desk-muted">Est. Used FMV (Median)</p><p className="num text-xl font-bold text-desk-text">{usd(sold.median)}</p><p className="text-[11px] text-desk-muted">Range {usd(sold.p25)} – {usd(sold.p75)} ({sold.count} comps)</p></div><div className="rounded border border-desk-accent/40 bg-desk-accent/10 p-3 sm:col-span-2"><p className="text-[11px] uppercase text-desk-accent">Typical Dealer Trade-In Range</p><p className="num text-xl font-bold text-desk-text">{usd(Math.round(sold.p25*0.7))} – {usd(Math.round(sold.p25*0.85))}</p><p className="text-[11px] text-desk-muted">Based on condition, box/mags, and local demand.</p></div></div>):isVendor?(<div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><div className="rounded border border-desk-border bg-desk-panel2 p-3"><p className="text-[11px] uppercase text-desk-muted">Lowest Vendor MAP</p><p className="num text-lg font-bold text-desk-text">{data.wholesale.lowestMapPrice?usd(data.wholesale.lowestMapPrice):"—"}</p></div><div className="rounded border border-desk-border bg-desk-panel2 p-3"><p className="text-[11px] uppercase text-desk-muted">MSRP</p><p className="num text-lg font-bold text-desk-text">{data.wholesale.lowestMsrp?usd(data.wholesale.lowestMsrp):"—"}</p></div><div className="rounded border border-desk-border bg-desk-panel2 p-3"><p className="text-[11px] uppercase text-desk-muted">Lowest NIB Ask</p><p className="num text-lg font-bold text-desk-text">{data.asking.count>0?usd(data.asking.low):sold&&sold.count>0?usd(sold.median):"—"}</p></div><div className="rounded border border-desk-accent/40 bg-desk-accent/10 p-3"><p className="text-[11px] uppercase text-desk-accent">Asking Price Check</p><p className="num text-lg font-bold text-desk-text">{parseMoneyFieldOrZero(form.vendorCost)>0?usd(parseMoneyFieldOrZero(form.vendorCost)):"Not entered"}</p>{parseMoneyFieldOrZero(form.vendorCost)>0&&(data.wholesale.lowestMapPrice||data.asking.low>0)&&(<p className="text-[11px] text-desk-muted">{parseMoneyFieldOrZero(form.vendorCost)<=(data.wholesale.lowestMapPrice||data.asking.low)?"At or below MAP / street!":"Above MAP / street"}</p>)}</div></div>):(<p className="text-sm text-desk-muted">Not enough exact used sold comps found — try picking a specific sub-model above.</p>)}</div>)}{r && (isVendor || sold != null) && userRole==="pro" && isVendor && (<div className="panel grid grid-cols-2 gap-3 border-desk-accent/40 sm:grid-cols-4"><div className="rounded border border-desk-border bg-desk-panel2 p-2.5"><p className="text-[10px] uppercase text-desk-muted">Lowest MAP</p><p className="num text-base font-bold text-desk-text">{data.wholesale.lowestMapPrice?usd(data.wholesale.lowestMapPrice):"—"}</p></div><div className="rounded border border-desk-border bg-desk-panel2 p-2.5"><p className="text-[10px] uppercase text-desk-muted">MSRP</p><p className="num text-base font-bold text-desk-text">{data.wholesale.lowestMsrp?usd(data.wholesale.lowestMsrp):"—"}</p></div><div className="rounded border border-desk-border bg-desk-panel2 p-2.5"><p className="text-[10px] uppercase text-desk-muted">Lowest NIB Ask</p><p className="num text-base font-bold text-desk-text">{data.asking.count>0?usd(data.asking.low):"—"}</p></div><div className="rounded border border-desk-border bg-desk-panel2 p-2.5"><p className="text-[10px] uppercase text-desk-muted">NIB Sold Median</p><p className="num text-base font-bold text-desk-text">{sold&&sold.count>0?usd(sold.median):"—"}</p></div></div>)}{r && (isVendor || sold != null) && userRole!=="user" && (
             <AtGlancePanel
               title={title}
-              deskMode={responseDeskMode}
+              deskMode={userRole==="pro"&&isVendor&&parseMoneyFieldOrZero(form.vendorCost)<=0?{workflow:"used",usedSubtype:"tradein"}:responseDeskMode}
               result={r}
               sold={sold ?? r.sold}
               asking={data.asking}

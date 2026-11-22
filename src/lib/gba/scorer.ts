@@ -253,6 +253,22 @@ export function missingQuerySizeToken(queryModel: string, catalogName: string): 
 const PREMIUM_VARIANT_RE =
   /\b(?:x-?five|x5|legion|axg|spectre|txg|equinox|custom\s*works)\b/i;
 
+
+
+const SUBCOMPACT_VARIANT_RE = /\b(?:sc|sub-?compact|compact|micro)\b/i;
+
+const PERF_VARIANT_RE = /\b(?:combat|executive|sfx|rival|pro|competition|match|tactical)\b/i;
+
+export function hasSubModelMismatch(queryModel: string, catalogName: string): boolean {
+
+  if (SUBCOMPACT_VARIANT_RE.test(queryModel) !== SUBCOMPACT_VARIANT_RE.test(catalogName)) return true;
+
+  if (PERF_VARIANT_RE.test(queryModel) !== PERF_VARIANT_RE.test(catalogName)) return true;
+
+  return false;
+
+}
+
 export function hasUnmatchedPremiumVariant(queryModel: string, catalogOrTitle: string): boolean {
   if (!PREMIUM_VARIANT_RE.test(catalogOrTitle)) return false;
   return !PREMIUM_VARIANT_RE.test(queryModel);
@@ -658,6 +674,7 @@ function scoreModelName(modelName: string, tokens: string[], queryModel?: string
   if (qModel.trim() && !familyTokensCompatible(qModel, modelName)) return 0;
   if (qModel.trim() && hasUnmatchedPremiumVariant(qModel, modelName)) return 0;
   if (qModel.trim() && missingQuerySizeToken(qModel, modelName)) return 0;
+  if (qModel.trim() && hasSubModelMismatch(qModel, modelName)) return 0;
   const qn = norm(cleanModelForOa(qModel) || qModel);
   if (qn.length >= 2 && normName === qn) return 100;
 

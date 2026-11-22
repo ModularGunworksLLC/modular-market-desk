@@ -41,7 +41,8 @@ type SearchOverrides = Partial<{
 }>;
 
 export function CatalogSearchClient() {
-  const [q, setQ] = useState("");
+  const [isCustomer,setIsCustomer]=useState(false);useEffect(()=>{fetch("/api/auth/status").then(r=>r.json()).then(d=>{if(d?.role==="user")setIsCustomer(true);}).catch(()=>{});},[]);
+  const [q,setQ] = useState("");
   const [vendor, setVendor] = useState("");
   const [category, setCategory] = useState("");
   const [inStockOnly, setInStockOnly] = useState(true);
@@ -234,7 +235,7 @@ export function CatalogSearchClient() {
               </div>
               <div className="text-right">
                 <div className="font-mono text-base font-semibold text-desk-go">
-                  {usd(g.bestOffer.effectivePrice)}
+                  {isCustomer?"Specs only":usd(g.bestOffer.effectivePrice)}
                 </div>
                 <div className="text-[10px] uppercase tracking-wide text-desk-muted">
                   best @ {vendorLabel(g.bestOffer.vendorName)}

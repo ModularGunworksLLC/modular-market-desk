@@ -29,7 +29,7 @@ export interface WholesaleMatch {
   manufacturer: string;
   model: string;
   productLabel: string;
-  dealerPrice: number;
+  dealerPrice: number; mapPrice: number | null; msrp: number | null;
   inStock: boolean;
   cheaperThanTarget: boolean;
   relevanceScore?: number;
@@ -41,7 +41,7 @@ export interface WholesaleGrid {
   firearmMatches: WholesaleMatch[];
   /** Legacy alias = firearmMatches for older clients. */
   matches: WholesaleMatch[];
-  cheapestInStockFirearm: number | null;
+  cheapestInStockFirearm: number | null; lowestMapPrice?: number | null; lowestMsrp?: number | null;
   /** Do not hammer above this when new guns are on the floor (dealer cost). */
   suggestedHammerCeiling: number | null;
   cheaperThanTarget: boolean;
@@ -87,7 +87,7 @@ export async function crossReferenceWholesale(params: {
     textMatchWarning = filtered.warning;
   }
   const inStockFirearms = firearmMatches.filter((m) => m.inStock).map((m) => m.dealerPrice);
-  const cheapestInStockFirearm = inStockFirearms.length ? Math.min(...inStockFirearms) : null;
+  const cheapestInStockFirearm = inStockFirearms.length ? Math.min(...inStockFirearms) : null; const maps=firearmMatches.map(m=>m.mapPrice).filter((x):x is number=>x!=null&&x>0),msrps=firearmMatches.map(m=>m.msrp).filter((x):x is number=>x!=null&&x>0),lowestMapPrice=maps.length?Math.min(...maps):null,lowestMsrp=msrps.length?Math.min(...msrps):null;
 
   let warning: string | null = textMatchWarning;
   if (cheapestInStockFirearm != null && params.targetAcquisitionCost > cheapestInStockFirearm) {
@@ -208,7 +208,7 @@ function toMatch(
     model: r.model,
     description: r.description,
     category: r.category,
-    dealerPrice,
+    dealerPrice, mapPrice: r.mapPrice != null ? Number(r.mapPrice) : null, msrp: r.msrp != null ? Number(r.msrp) : null,
   };
   const score = scoreWholesaleRow(catalog, query);
   const isFirearm = matchedByUpc
@@ -223,7 +223,7 @@ function toMatch(
     model: r.model,
     productLabel: displayProductLabel(catalog),
     dealerPrice,
-    inStock: r.inStock,
+    mapPrice: r.mapPrice != null ? Number(r.mapPrice) : null, msrp: r.msrp != null ? Number(r.msrp) : null, inStock: r.inStock,
     cheaperThanTarget: dealerPrice < targetAcquisitionCost,
     relevanceScore: score,
     isFirearm,

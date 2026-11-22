@@ -5,7 +5,7 @@
 import { createClient } from "@libsql/client";
 
 import {
-  resolveQueryAttempts,
+  cleanModelForOa,norm,resolveQueryAttempts,
   resolveSelection,
   suggestNearMissSelections,
   type GbaQuery,

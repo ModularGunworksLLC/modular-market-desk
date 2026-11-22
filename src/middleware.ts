@@ -1,77 +1,35 @@
+
 import { NextResponse, type NextRequest } from "next/server";
 
-import {
-  authorizeDeskRequest,
-  DESK_AUTH_COOKIE,
-  deskAuthEnabled,
-} from "@/lib/desk-auth";
+import { DESK_AUTH_COOKIE, DESK_USER_COOKIE, deskAuthEnabled, getDeskAuthContext } from "@/lib/desk-auth";
 
-/** Public paths when desk auth is enabled. */
-const PUBLIC_PATHS = [
-  "/login",
-  "/api/auth/login",
-  "/api/auth/logout",
-  "/api/auth/status",
-  "/api/trade-in/estimate",
-  "/api/trade-in/identify",
-  "/api/trade-in/submit",
-  "/manifest.webmanifest",
-  "/sw.js",
-  "/icon-192",
-  "/icon-512",
-  "/apple-icon",
-];
+const PUB = ["/login","/trade-in","/api/auth","/api/trade-in/estimate","/api/trade-in/identify","/api/trade-in/submit","/vendor","/manifest.webmanifest","/sw.js","/icon-192","/icon-512","/apple-icon"];
 
-export async function middleware(request: NextRequest) {
-  if (!deskAuthEnabled()) {
-    return NextResponse.next();
+const USER_OK = ["/evaluate","/trade-in/batch","/api/evaluate","/api/catalogs","/api/identify","/api/oa","/api/upc","/api/stolen","/api/trade-in/batch"];
+
+export async function middleware(req: NextRequest) {
+
+  if (!deskAuthEnabled()) return NextResponse.next();
+
+  const { pathname: p } = req.nextUrl;
+
+  if (p.startsWith("/_next") || p.startsWith("/favicon") || /\.(ico|png|svg)$/.test(p)) return NextResponse.next();
+
+  if (p !== "/trade-in/inbox" && p !== "/trade-in/batch" && PUB.some((x) => p === x || p.startsWith(x + "/"))) return NextResponse.next();
+
+  const ctx = await getDeskAuthContext({ cookieToken: req.cookies.get(DESK_AUTH_COOKIE)?.value, userCookie: req.cookies.get(DESK_USER_COOKIE)?.value, authorizationHeader: req.headers.get("authorization") });
+
+  if (!ctx.ok) return p.startsWith("/api/") ? NextResponse.json({ error: "Unauthorized" }, { status: 401 }) : NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(p)}`, req.url));
+
+  if (((ctx.role==="user"&&!USER_OK.some(x=>p===x||p.startsWith(x+"/")))||(ctx.role==="pro"&&![...USER_OK,"/","/batch","/api/batch","/api/markets","/api/historical-comps","/api/web-comps"].some(x=>p===x||p.startsWith(x+"/"))))) {
+
+    return p.startsWith("/api/") ? NextResponse.json({ error: "Forbidden" }, { status: 403 }) : NextResponse.redirect(new URL("/evaluate", req.url));
+
   }
 
-  const { pathname } = request.nextUrl;
+  return NextResponse.next();
 
-  // Public trade-in form only — inbox stays auth-gated.
-  if (pathname === "/trade-in" || pathname === "/api/trade-in/estimate" || pathname === "/api/trade-in/identify" || pathname === "/api/trade-in/submit") {
-    return NextResponse.next();
-  }
-  // HEIC→JPEG converter used by the public trade-in form (must not require desk login).
-  if (pathname === "/vendor/heic2any.min.js" || pathname.startsWith("/vendor/")) {
-    return NextResponse.next();
-  }
-  // Do not treat /trade-in/inbox as public via startsWith(/trade-in)
-  if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
-    return NextResponse.next();
-  }
-
-  // Static / Next internals
-  if (
-    pathname.startsWith("/_next") ||
-    pathname.startsWith("/favicon") ||
-    pathname.endsWith(".ico") ||
-    pathname.endsWith(".png") ||
-    pathname.endsWith(".svg")
-  ) {
-    return NextResponse.next();
-  }
-
-  const ok = await authorizeDeskRequest({
-    cookieToken: request.cookies.get(DESK_AUTH_COOKIE)?.value,
-    authorizationHeader: request.headers.get("authorization"),
-  });
-
-  if (ok) return NextResponse.next();
-
-  if (pathname.startsWith("/api/")) {
-    return NextResponse.json(
-      { error: "Unauthorized — sign in at /login or send Authorization: Bearer <DESK_AUTH_SECRET>." },
-      { status: 401 },
-    );
-  }
-
-  const login = new URL("/login", request.url);
-  login.searchParams.set("next", pathname);
-  return NextResponse.redirect(login);
 }
 
-export const config = {
-  matcher: ["/((?!_next/static|_next/image).*)"],
-};
+export const config = { matcher: ["/((?!_next/static|_next/image).*)"] };
+
