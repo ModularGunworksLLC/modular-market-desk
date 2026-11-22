@@ -7,7 +7,8 @@ import type { DeskRole } from "@/lib/desk-auth";
 
 export type UserStatus = "pending" | "active" | "disabled";
 
-export interface DeskUserRow { id: string; email: string; name: string; firstName: string; lastName: string; phone: string; company: string; notes: string; role: DeskRole; status: UserStatus; created_at: string; updated_at: string; }
+export function isMasterOwner(email?: string | null): boolean { const m = (process.env.MASTER_ADMIN_EMAIL ?? "").trim().toLowerCase(); return Boolean(m && email && email.trim().toLowerCase() === m); }
+export interface DeskUserRow { isOwner?: boolean; id: string; email: string; name: string; firstName: string; lastName: string; phone: string; company: string; notes: string; role: DeskRole; status: UserStatus; created_at: string; updated_at: string; }
 
 function db() { return createClient({ url: process.env.DATABASE_URL ?? "file:./data/desk.db" }); }
 
@@ -42,7 +43,7 @@ function rowToUser(r: Record<string, unknown>): DeskUserRow {
 
   const firstName = String(r.first_name ?? "").trim() || df, lastName = String(r.last_name ?? "").trim() || dl;
 
-  return { id: String(r.id), email: String(r.email), name: `${firstName} ${lastName}`.trim() || name, firstName, lastName, phone: String(r.phone ?? ""), company: String(r.company ?? ""), notes: String(r.notes ?? ""), role: r.role==="admin"?"admin":r.role==="pro"?"pro":"user", status: (r.status as UserStatus) || "pending", created_at: String(r.created_at), updated_at: String(r.updated_at) };
+  return { id: String(r.id), email: String(r.email), name: `${firstName} ${lastName}`.trim() || name, firstName, lastName, phone: String(r.phone ?? ""), company: String(r.company ?? ""), notes: String(r.notes ?? ""), isOwner: isMasterOwner(String(r.email)), role: isMasterOwner(String(r.email))?"admin":r.role==="admin"?"admin":r.role==="pro"?"pro":"user", status: isMasterOwner(String(r.email)) ? "active" : ((r.status as UserStatus) || "pending"), created_at: String(r.created_at), updated_at: String(r.updated_at) };
 
 }
 
@@ -112,7 +113,7 @@ export async function createUserByAdmin(d: { email: string; firstName?: string; 
 
 }
 
-export async function updateUserByAdmin(id: string, patch: { role?: DeskRole; status?: UserStatus; password?: string; firstName?: string; lastName?: string; email?: string; phone?: string; company?: string; notes?: string }): Promise<void> {
+export async function updateUserByAdmin(id: string, patch: { allowOwnerSelf?: boolean; role?: DeskRole; status?: UserStatus; password?: string; firstName?: string; lastName?: string; email?: string; phone?: string; company?: string; notes?: string }): Promise<void> {
 
   await ensureUsersTables(); const c = db(), now = new Date().toISOString();
 

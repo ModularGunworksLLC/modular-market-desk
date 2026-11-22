@@ -3,13 +3,11 @@
 
 import { FormEvent, useEffect, useState } from "react";
 
-type U = { id: string; email: string; name: string; firstName: string; lastName: string; phone: string; company: string; notes: string; role: "admin" | "pro" | "user"; status: "pending" | "active" | "disabled"; created_at: string };
+type U = { id: string; email: string; name: string; firstName: string; lastName: string; phone: string; company: string; notes: string; role: "admin" | "pro" | "user"; status: "pending" | "active" | "disabled"; created_at: string; isOwner?: boolean };
 
 export default function AdminUsersPage() {
 
-  const [users, setUsers] = useState<U[]>([]), [firstName, setFirstName] = useState(""), [lastName, setLastName] = useState(""), [email, setEmail] = useState(""), [pw, setPw] = useState(""), [role, setRole] = useState<"admin" | "pro" | "user">("user"), [msg, setMsg] = useState<string | null>(null);
-
-  const [sel, setSel] = useState<U | null>(null);
+  const [users, setUsers] = useState<U[]>([]), [firstName, setFirstName] = useState(""), [lastName, setLastName] = useState(""), [email, setEmail] = useState(""), [pw, setPw] = useState(""), [role, setRole] = useState<"admin" | "pro" | "user">("user"), [msg, setMsg] = useState<string | null>(null), [sel, setSel] = useState<U | null>(null);
 
 
   async function load() { const r = await fetch("/api/admin/users"); if (r.ok) { const d = await r.json(); setUsers(d.users ?? []); } }
@@ -41,15 +39,15 @@ export default function AdminUsersPage() {
 
     <h1 className="text-xl font-semibold text-desk-text">Users &amp; Customer Access</h1>
 
-    <form onSubmit={create} className="panel grid gap-3 sm:grid-cols-6">
+    <form onSubmit={create} autoComplete="off" className="panel grid gap-3 sm:grid-cols-6">
 
       <input required placeholder="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="field-input" />
 
       <input required placeholder="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} className="field-input" />
 
-      <input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="field-input" />
+      <input required type="email" readOnly onFocus={(e) => e.currentTarget.removeAttribute("readOnly")} placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="field-input" />
 
-      <input required type="password" placeholder="Temp password" value={pw} onChange={(e) => setPw(e.target.value)} className="field-input" />
+      <input required type="password" readOnly onFocus={(e) => e.currentTarget.removeAttribute("readOnly")} placeholder="Temp password" value={pw} onChange={(e) => setPw(e.target.value)} className="field-input" />
 
       <select value={role} onChange={(e) => setRole(e.target.value as "admin" | "pro" | "user")} className="field-input"><option value="user">Tier 1 (Basic)</option><option value="pro">Tier 2 (Pro)</option><option value="admin">Employee (Admin)</option></select>
 
@@ -94,11 +92,11 @@ export default function AdminUsersPage() {
 
         <td className="py-2 font-medium text-desk-accent underline-offset-2 hover:underline">{u.firstName} {u.lastName}</td><td>{u.email}</td><td className="text-desk-muted">{[u.company, u.phone].filter(Boolean).join(" · ") || "—"}</td>
 
-        <td onClick={(e) => e.stopPropagation()}><select value={u.role} onChange={(e) => void act(u.id, { role: e.target.value })} className="rounded border border-desk-border bg-desk-bg px-1.5 py-1"><option value="user">Tier 1 (Basic)</option><option value="pro">Tier 2 (Pro)</option><option value="admin">Employee (Admin)</option></select></td>
+        <td onClick={(e) => e.stopPropagation()}>{u.isOwner ? <span className="rounded bg-amber-500/20 px-2 py-0.5 font-semibold text-amber-300">Master Admin</span> : <select value={u.role} onChange={(e) => void act(u.id, { role: e.target.value })} className="rounded border border-desk-border bg-desk-bg px-1.5 py-1"><option value="user">Tier 1 (Basic)</option><option value="pro">Tier 2 (Pro)</option><option value="admin">Employee (Admin)</option></select>}</td>
 
         <td><span className={`rounded px-1.5 py-0.5 ${u.status === "active" ? "bg-emerald-500/20 text-emerald-300" : u.status === "pending" ? "bg-amber-500/20 text-amber-300" : "bg-red-500/20 text-red-300"}`}>{u.status}</span></td>
 
-        <td onClick={(e) => e.stopPropagation()} className="flex flex-wrap gap-1.5 py-2">
+        <td onClick={(e) => e.stopPropagation()} className="flex flex-wrap gap-1.5 py-2">{u.isOwner ? <span className="text-[11px] text-desk-muted">Protected</span> : <>
 
           {u.status !== "active" && <button type="button" onClick={() => void act(u.id, { status: "active" })} className="rounded bg-emerald-600 px-2 py-1 text-white">Approve</button>}
 
@@ -106,7 +104,7 @@ export default function AdminUsersPage() {
 
           <button type="button" onClick={() => { const p = prompt("New password (6+ chars):"); if (p && p.length >= 6) void act(u.id, { password: p }); }} className="rounded border border-desk-border px-2 py-1 text-desk-text">Reset PW</button>
 
-        </td>
+        </>}</td>
 
       </tr>))}</tbody>
 

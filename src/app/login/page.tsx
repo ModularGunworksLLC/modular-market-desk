@@ -65,11 +65,6 @@ function LoginForm() {
 
     </form>
 
-    <div className="mt-3 text-center"><button type="button" onClick={() => { setTab(tab === "master" ? "login" : "master"); setErr(null); }} className="text-[11px] text-desk-muted/70 hover:text-desk-text">{tab === "master" ? "← Back to account sign-in" : "Staff / master key sign-in"}</button></div>
-
-  </main>);
-
+      </main>);
 }
-
 export default function LoginPage() { return <Suspense><LoginForm /></Suspense>; }
-

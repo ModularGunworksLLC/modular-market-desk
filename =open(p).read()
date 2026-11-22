@@ -1,0 +1,39 @@
+[1mdiff --git a/src/app/admin/users/page.tsx b/src/app/admin/users/page.tsx[m
+[1mindex 1c63398..f4d47d6 100644[m
+[1m--- a/src/app/admin/users/page.tsx[m
+[1m+++ b/src/app/admin/users/page.tsx[m
+[36m@@ -3,7 +3,7 @@[m
+ [m
+ import { FormEvent, useEffect, useState } from "react";[m
+ [m
+[31m-type U = { id: string; email: string; name: string; firstName: string; lastName: string; phone: string; company: string; notes: string; role: "admin" | "pro" | "user"; status: "pending" | "active" | "disabled"; created_at: string };[m
+[32m+[m[32mtype U = { id: string; email: string; name: string; firstName: string; lastName: string; phone: string; company: string; notes: string; role: "admin" | "pro" | "user"; status: "pending" | "active" | "disabled"; created_at: string; isOwner?: boolean };[m
+ [m
+ export default function AdminUsersPage() {[m
+ [m
+[36m@@ -47,9 +47,9 @@[m [mexport default function AdminUsersPage() {[m
+ [m
+       <input required placeholder="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} className="field-input" />[m
+ [m
+[31m-      <input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="field-input" />[m
+[32m+[m[32m      <input required type="email" readOnly onFocus={(e)=>e.currentTarget.removeAttribute("readOnly")} readOnly onFocus={(e)=>e.currentTarget.removeAttribute("readOnly")} readOnly onFocus={(e)=>e.currentTarget.removeAttribute("readOnly")} placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="field-input" />[m
+ [m
+[31m-      <input required type="password" placeholder="Temp password" value={pw} onChange={(e) => setPw(e.target.value)} className="field-input" />[m
+[32m+[m[32m      <input required type="password" readOnly onFocus={(e)=>e.currentTarget.removeAttribute("readOnly")} readOnly onFocus={(e)=>e.currentTarget.removeAttribute("readOnly")} readOnly onFocus={(e)=>e.currentTarget.removeAttribute("readOnly")} placeholder="Temp password" value={pw} onChange={(e) => setPw(e.target.value)} className="field-input" />[m
+ [m
+       <select value={role} onChange={(e) => setRole(e.target.value as "admin" | "pro" | "user")} className="field-input"><option value="user">Tier 1 (Basic)</option><option value="pro">Tier 2 (Pro)</option><option value="admin">Employee (Admin)</option></select>[m
+ [m
+[36m@@ -94,11 +94,11 @@[m [mexport default function AdminUsersPage() {[m
+ [m
+         <td className="py-2 font-medium text-desk-accent underline-offset-2 hover:underline">{u.firstName} {u.lastName}</td><td>{u.email}</td><td className="text-desk-muted">{[u.company, u.phone].filter(Boolean).join(" · ") || "—"}</td>[m
+ [m
+[31m-        <td onClick={(e) => e.stopPropagation()}><select value={u.role} onChange={(e) => void act(u.id, { role: e.target.value })} className="rounded border border-desk-border bg-desk-bg px-1.5 py-1"><option value="user">Tier 1 (Basic)</option><option value="pro">Tier 2 (Pro)</option><option value="admin">Employee (Admin)</option></select></td>[m
+[32m+[m[32m        <td onClick={(e) => e.stopPropagation()}>{u.isOwner ? <span className="rounded bg-amber-500/20 px-2 py-0.5 font-semibold text-amber-300">Master Admin</span> : {u.isOwner ? <span className="rounded bg-amber-500/20 px-2 py-0.5 font-semibold text-amber-300">Master Admin</span> : <select value={u.role} onChange={(e) => void act(u.id, { role: e.target.value })} className="rounded border border-desk-border bg-desk-bg px-1.5 py-1"><option value="user">Tier 1 (Basic)</option><option value="pro">Tier 2 (Pro)</option><option value="admin">Employee (Admin)</option></select>}</td>[m
+ [m
+         <td><span className={`rounded px-1.5 py-0.5 ${u.status === "active" ? "bg-emerald-500/20 text-emerald-300" : u.status === "pending" ? "bg-amber-500/20 text-amber-300" : "bg-red-500/20 text-red-300"}`}>{u.status}</span></td>[m
+ [m
+[31m-        <td onClick={(e) => e.stopPropagation()} className="flex flex-wrap gap-1.5 py-2">[m
+[32m+[m[32m        <td onClick={(e) => e.stopPropagation()} className="flex flex-wrap gap-1.5 py-2">{u.isOwner ? <span className="text-[11px] text-desk-muted">Protected</span> : <>{u.isOwner ? <span className="text-[11px] text-desk-muted">Protected</span> : <>[m
+ [m
+           {u.status !== "active" && <button type="button" onClick={() => void act(u.id, { status: "active" })} className="rounded bg-emerald-600 px-2 py-1 text-white">Approve</button>}[m
+ [m
