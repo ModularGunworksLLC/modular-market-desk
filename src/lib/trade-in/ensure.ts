@@ -31,6 +31,7 @@ export async function ensureTradeInTables(): Promise<void> {
       updated_at INTEGER NOT NULL DEFAULT (unixepoch())
     )
   `);
+  for(const col of ["rejection_reason TEXT","dealer_offer REAL"]){try{await db.$client.execute(`ALTER TABLE trade_in_requests ADD COLUMN ${col}`);}catch{}}
   await db.$client.execute(
     `CREATE INDEX IF NOT EXISTS trade_in_requests_status_idx ON trade_in_requests (status, created_at)`,
   );

@@ -96,7 +96,7 @@ const wholesale: WholesaleGrid = {
       productLabel: "10/22 Carbine",
       dealerPrice: 199,
       inStock: true,
-      cheaperThanTarget: true,
+      mapPrice: null, msrp: null, cheaperThanTarget: true,
     },
   ],
   cheapestInStockFirearm: 199,

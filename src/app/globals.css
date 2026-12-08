@@ -75,3 +75,28 @@ body {
 
 }
 
+
+.mgw-public-theme .panel, .mgw-public-theme .comp-hero, .mgw-public-theme .bg-desk-panel, .mgw-public-theme .bg-desk-surface { background:#fff !important; border-color:#e2e8f0 !important; color:#0f172a !important; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+
+.mgw-public-theme .bg-desk-bg, .mgw-public-theme .bg-desk-panel2, .mgw-public-theme .bg-desk-panel2\/60, .mgw-public-theme .bg-desk-panel2\/80, .mgw-public-theme .bg-desk-bg\/60 { background:#f8fafc !important; border-color:#cbd5e1 !important; color:#0f172a !important; }
+
+.mgw-public-theme input, .mgw-public-theme textarea, .mgw-public-theme select, .mgw-public-theme .field-input { background:#fff !important; border-color:#cbd5e1 !important; color:#0f172a !important; }
+
+.mgw-public-theme input:focus, .mgw-public-theme textarea:focus, .mgw-public-theme select:focus { border-color:#9E1B1B !important; }
+
+.mgw-public-theme input:-webkit-autofill { -webkit-box-shadow:0 0 0 1000px #fff inset !important; -webkit-text-fill-color:#0f172a !important; }
+
+.mgw-public-theme .field-label, .mgw-public-theme .text-desk-muted { color:#475569 !important; }
+
+.mgw-public-theme .text-desk-text { color:#0f172a !important; }
+
+.mgw-public-theme .border-desk-border, .mgw-public-theme .border-desk-border\/70 { border-color:#cbd5e1 !important; }
+
+.mgw-public-theme .bg-desk-accent { background:#9E1B1B !important; color:#fff !important; }
+
+.mgw-public-theme .bg-desk-accent\/10, .mgw-public-theme .bg-desk-accent\/15, .mgw-public-theme .bg-desk-accent\/20 { background:#fef2f2 !important; }
+
+.mgw-public-theme .border-desk-accent, .mgw-public-theme .border-desk-accent\/40 { border-color:#9E1B1B !important; }
+
+.mgw-public-theme .text-desk-accent { color:#9E1B1B !important; }
+

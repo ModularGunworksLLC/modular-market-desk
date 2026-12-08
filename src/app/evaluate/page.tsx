@@ -19,6 +19,7 @@ import { TgvAdvisoryPanel } from "@/components/desk/TgvAdvisoryPanel";
 import type { StolenCheckResult } from "@/lib/stolen/hotgunz";
 import { allInCost } from "@/lib/arbitrage/acquisition";
 import { CLIENT_DEAL_DEFAULTS } from "@/lib/arbitrage/client-defaults";
+import { TRADE_IN_TARGET_PROFIT_DEFAULT, tradeInOfferFromMarketP25 } from "@/lib/trade-in/offer";
 import { formatNewDealerWarning } from "@/lib/arbitrage/new-floor";
 import { defaultOutboundShip } from "@/lib/arbitrage/shipping";
 import { evaluateDeal } from "@/lib/arbitrage/evaluate";
@@ -59,7 +60,7 @@ interface ApiResponse {
 }
 
 export default function DeskPage() {
-  const [workflow,setWorkflow]=useState<Workflow>("used"),[userRole,setUserRole]=useState<"admin"|"pro"|"user">("admin"),[batchAdded,setBatchAdded]=useState(false);useEffect(()=>{fetch("/api/auth/status").then(r=>r.json()).then(d=>{if(d?.role==="user"||d?.role==="pro"){setUserRole(d.role);if(d.role==="user")setUsedSubtype("tradein");}else fetch("/api/vault/status").then(r=>r.json()).then(j=>setVaultOk(Boolean(j.ok))).catch(()=>setVaultOk(false));}).catch(()=>{});},[]);
+  const [workflow,setWorkflow]=useState<Workflow>("used"),[userRole,setUserRole]=useState<"admin"|"pro"|"user">("admin"),[batchAdded,setBatchAdded]=useState(false);useEffect(()=>{fetch("/api/auth/status").then(r=>r.json()).then(d=>{if(!d?.ok||d?.role==="user"||d?.role==="pro"){setUserRole(!d?.ok?"user":d.role);if(!d?.ok||d.role==="user")setUsedSubtype("tradein");}else fetch("/api/vault/status").then(r=>r.json()).then(j=>setVaultOk(Boolean(j.ok))).catch(()=>setVaultOk(false));}).catch(()=>{});},[]);
   const [usedSubtype, setUsedSubtype] = useState<UsedSubtype>("auction");
   const [liveBid, setLiveBid] = useState("");
   const [form, setForm] = useState({
@@ -101,7 +102,10 @@ export default function DeskPage() {
     const saved = localStorage.getItem(MODE_STORAGE_KEY);
     if (saved === "used" || saved === "vendor") setWorkflow(saved);
     const sub = localStorage.getItem(SUBTYPE_STORAGE_KEY);
-    if (sub === "auction" || sub === "tradein") setUsedSubtype(sub);
+    if (sub === "auction" || sub === "tradein") {
+      setUsedSubtype(sub);
+      if (sub === "tradein") setForm((f) => ({ ...f, targetProfit: String(TRADE_IN_TARGET_PROFIT_DEFAULT), buyerPremiumPct: "0", purchaseCardPct: "0" }));
+    }
     const legacy = localStorage.getItem("desk-acquisition-mode");
     if (!saved && legacy === "dealer") setWorkflow("vendor");
 
@@ -137,6 +141,12 @@ export default function DeskPage() {
   function selectUsedSubtype(s: UsedSubtype) {
     setUsedSubtype(s);
     localStorage.setItem(SUBTYPE_STORAGE_KEY, s);
+    setForm((f) => ({
+      ...f,
+      targetProfit: s === "tradein" ? String(TRADE_IN_TARGET_PROFIT_DEFAULT) : f.targetProfit === String(TRADE_IN_TARGET_PROFIT_DEFAULT) ? String(CLIENT_DEAL_DEFAULTS.targetProfit) : f.targetProfit,
+      buyerPremiumPct: s === "tradein" ? "0" : f.buyerPremiumPct,
+      purchaseCardPct: s === "tradein" ? "0" : f.purchaseCardPct,
+    }));
   }
 
   const deskMode: DeskMode = { workflow, usedSubtype };
@@ -927,7 +937,7 @@ export default function DeskPage() {
                   }));
                 }}
               >
-                Use OA names in form</button><button type="button" className="ml-2 rounded-md border border-desk-accent/50 bg-desk-accent/15 px-3 py-1.5 text-xs font-medium text-desk-accent" onClick={()=>{const cur=JSON.parse(localStorage.getItem("mgw_trade_in_batch")||"[]");cur.push({id:crypto.randomUUID(),manufacturer:form.manufacturer,model:form.model,caliber:form.caliber,serialNumber:serial,fmvMedian:data.result.sold.median??data.result.sold.p25??0,offerP25:data.result.sold.p25?Math.round(data.result.sold.p25*0.78):0});localStorage.setItem("mgw_trade_in_batch",JSON.stringify(cur));setBatchAdded(true);setTimeout(()=>setBatchAdded(false),2000);}}>{batchAdded?"Added to Trade-In Batch ✓":"+ Add to Trade-In Batch"}</button>
+                Use OA names in form</button><button type="button" className="ml-2 rounded-md border border-desk-accent/50 bg-desk-accent/15 px-3 py-1.5 text-xs font-medium text-desk-accent" onClick={()=>{const cur=JSON.parse(localStorage.getItem("mgw_trade_in_batch")||"[]");cur.push({id:crypto.randomUUID(),manufacturer:form.manufacturer,model:form.model,caliber:form.caliber,serialNumber:serial,fmvMedian:data.result.sold.median??data.result.sold.p25??0,offerP25:(()=>{const p25=data.result.sold.p25??0;if(!(p25>0))return 0;return tradeInOfferFromMarketP25({marketP25:p25,targetProfit:TRADE_IN_TARGET_PROFIT_DEFAULT,minMarginPct:CLIENT_DEAL_DEFAULTS.minMarginPct,salesTaxRate:CLIENT_DEAL_DEFAULTS.salesTaxPct/100,outboundShip:CLIENT_DEAL_DEFAULTS.outboundShip,listingUpgrades:CLIENT_DEAL_DEFAULTS.listingUpgrades,buyerPaysOutboundShip:CLIENT_DEAL_DEFAULTS.buyerPaysOutboundShip,buyerPaysCardFee:CLIENT_DEAL_DEFAULTS.buyerPaysCardFee}).customerOffer;})()});localStorage.setItem("mgw_trade_in_batch",JSON.stringify(cur));setBatchAdded(true);setTimeout(()=>setBatchAdded(false),2000);}}>{batchAdded?"Added to Trade-In Batch ✓":"+ Add to Trade-In Batch"}</button>
             </div>
           )}
 
@@ -968,7 +978,190 @@ export default function DeskPage() {
             </div>
           )}
 
-          {r && (isVendor || sold != null) && userRole==="user" && (<div className="panel space-y-3 border-desk-accent/40"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-base font-bold text-desk-text">{title}</h3><span className="rounded bg-desk-accent/15 px-2 py-0.5 text-xs font-semibold text-desk-accent">{isVendor?"NIB MSRP & Street Check":"Used FMV & Trade-In Estimate"}</span></div>{!isVendor&&sold&&sold.count>0?(<div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><div className="rounded border border-desk-border bg-desk-panel2 p-3"><p className="text-[11px] uppercase text-desk-muted">Est. Used FMV (Median)</p><p className="num text-xl font-bold text-desk-text">{usd(sold.median)}</p><p className="text-[11px] text-desk-muted">Range {usd(sold.p25)} – {usd(sold.p75)} ({sold.count} comps)</p></div><div className="rounded border border-desk-accent/40 bg-desk-accent/10 p-3 sm:col-span-2"><p className="text-[11px] uppercase text-desk-accent">Typical Dealer Trade-In Range</p><p className="num text-xl font-bold text-desk-text">{usd(Math.round(sold.p25*0.7))} – {usd(Math.round(sold.p25*0.85))}</p><p className="text-[11px] text-desk-muted">Based on condition, box/mags, and local demand.</p></div></div>):isVendor?(<div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><div className="rounded border border-desk-border bg-desk-panel2 p-3"><p className="text-[11px] uppercase text-desk-muted">MSRP</p><p className="num text-lg font-bold text-desk-text">{data.wholesale.lowestMsrp?usd(data.wholesale.lowestMsrp):"—"}</p></div><div className="rounded border border-desk-border bg-desk-panel2 p-3"><p className="text-[11px] uppercase text-desk-muted">Lowest NIB Ask</p><p className="num text-lg font-bold text-desk-text">{data.asking.count>0?usd(data.asking.low):sold&&sold.count>0?usd(sold.median):"—"}</p></div><div className="rounded border border-desk-accent/40 bg-desk-accent/10 p-3"><p className="text-[11px] uppercase text-desk-accent">Asking Price Check</p><p className="num text-lg font-bold text-desk-text">{parseMoneyFieldOrZero(form.vendorCost)>0?usd(parseMoneyFieldOrZero(form.vendorCost)):"Not entered"}</p>{parseMoneyFieldOrZero(form.vendorCost)>0&&(data.asking.low||(data.wholesale.lowestMsrp??0)>0)&&(<p className="text-[11px] text-desk-muted">{parseMoneyFieldOrZero(form.vendorCost)<=(data.asking.low||data.wholesale.lowestMsrp||0)?"At or below street / MSRP!":"Above street / MSRP"}</p>)}</div></div>):(<p className="text-sm text-desk-muted">Not enough exact used sold comps found — try picking a specific sub-model above.</p>)}</div>)}{r && (isVendor || sold != null) && userRole==="pro" && isVendor && (<div className="panel grid grid-cols-2 gap-3 border-desk-accent/40 sm:grid-cols-4"><div className="rounded border border-desk-border bg-desk-panel2 p-2.5"><p className="text-[10px] uppercase text-desk-muted">Lowest MAP</p><p className="num text-base font-bold text-desk-text">{data.wholesale.lowestMapPrice?usd(data.wholesale.lowestMapPrice):"—"}</p></div><div className="rounded border border-desk-border bg-desk-panel2 p-2.5"><p className="text-[10px] uppercase text-desk-muted">MSRP</p><p className="num text-base font-bold text-desk-text">{data.wholesale.lowestMsrp?usd(data.wholesale.lowestMsrp):"—"}</p></div><div className="rounded border border-desk-border bg-desk-panel2 p-2.5"><p className="text-[10px] uppercase text-desk-muted">Lowest NIB Ask</p><p className="num text-base font-bold text-desk-text">{data.asking.count>0?usd(data.asking.low):"—"}</p></div><div className="rounded border border-desk-border bg-desk-panel2 p-2.5"><p className="text-[10px] uppercase text-desk-muted">NIB Sold Median</p><p className="num text-base font-bold text-desk-text">{sold&&sold.count>0?usd(sold.median):"—"}</p></div></div>)}{r && (isVendor || sold != null) && userRole!=="user" && (
+
+          {r && (isVendor || sold != null) && (() => {
+
+            const msrp = data.wholesale.lowestMsrp ?? 0;
+
+            const mapP = data.wholesale.lowestMapPrice ?? 0;
+
+            const soldMed = sold && sold.count > 0 ? sold.median : 0;
+
+            const anchor = msrp || soldMed || mapP;
+
+            const minAsk = anchor > 0 ? anchor * 0.55 : 0;
+
+            const rawLow = data.asking.count > 0 ? data.asking.low : 0;
+
+            const safeLowAsk = rawLow >= minAsk && rawLow > 0 ? rawLow : soldMed >= minAsk && soldMed > 0 ? soldMed : 0;
+
+
+            const askLabel = rawLow >= minAsk && rawLow > 0 ? `${data.asking.count} live asks` : soldMed > 0 ? "From NIB sold median" : "No verified NIB asks";
+
+            const entered = parseMoneyFieldOrZero(form.vendorCost);
+
+            const bench = safeLowAsk || msrp;
+
+            if (userRole === "user") {
+
+              return (
+
+                <div className="panel space-y-3 border-desk-accent/40">
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+
+                    <h3 className="text-base font-bold text-desk-text">{title}</h3>
+
+                    <span className="rounded bg-desk-accent/15 px-2 py-0.5 text-xs font-semibold text-desk-accent">
+
+                      {isVendor ? "NIB MSRP & Street Check" : "Used FMV & Trade-In Estimate"}
+
+                    </span>
+
+                  </div>
+
+
+                  {!isVendor && sold && sold.count > 0 ? (
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+
+                      <div className="rounded border border-desk-border bg-desk-panel2 p-3">
+
+                        <p className="text-[11px] uppercase text-desk-muted">Est. Used FMV (Median)</p>
+
+                        <p className="num text-xl font-bold text-desk-text">{usd(sold.median)}</p>
+
+                        <p className="text-[11px] text-desk-muted">Range {usd(sold.p25)} – {usd(sold.p75)} ({sold.count} comps)</p>
+
+                      </div>
+
+                      <div className="rounded border border-desk-accent/40 bg-desk-accent/10 p-3 sm:col-span-2">
+
+                        <p className="text-[11px] uppercase text-desk-accent">Est. Max Trade Offer</p>
+
+                        <p className="num text-xl font-bold text-desk-text">{usd(Math.round(tradeInOfferFromMarketP25({ marketP25: sold.p25, targetProfit: TRADE_IN_TARGET_PROFIT_DEFAULT, minMarginPct: CLIENT_DEAL_DEFAULTS.minMarginPct, salesTaxRate: CLIENT_DEAL_DEFAULTS.salesTaxPct / 100, outboundShip: CLIENT_DEAL_DEFAULTS.outboundShip, listingUpgrades: CLIENT_DEAL_DEFAULTS.listingUpgrades, buyerPaysOutboundShip: CLIENT_DEAL_DEFAULTS.buyerPaysOutboundShip, buyerPaysCardFee: CLIENT_DEAL_DEFAULTS.buyerPaysCardFee }).customerOffer))}</p>
+
+                        <p className="text-[11px] text-desk-muted">Auction-style max offer at {TRADE_IN_TARGET_PROFIT_DEFAULT} target profit, no buyer premium. Soft estimate only.</p>
+
+                      </div>
+
+                    </div>
+
+                  ) : isVendor ? (
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+
+                      <div className="rounded border border-desk-border bg-desk-panel2 p-3">
+
+                        <p className="text-[11px] uppercase text-desk-muted">MSRP</p>
+
+                        <p className="num text-xl font-bold text-desk-text">{msrp > 0 ? usd(msrp) : "—"}</p>
+
+                        <p className="text-[11px] text-desk-muted">{mapP > 0 ? `MAP ${usd(mapP)}` : "Manufacturer list"}</p>
+
+                      </div>
+
+                      <div className="rounded border border-desk-border bg-desk-panel2 p-3">
+
+                        <p className="text-[11px] uppercase text-desk-muted">Lowest NIB Ask</p>
+
+                        <p className="num text-xl font-bold text-desk-text">{safeLowAsk > 0 ? usd(safeLowAsk) : "—"}</p>
+
+                        <p className="text-[11px] text-desk-muted">{askLabel}</p>
+
+                      </div>
+
+                      <div className="rounded border border-desk-accent/40 bg-desk-accent/10 p-3">
+
+                        <p className="text-[11px] uppercase text-desk-accent">Asking Price Check</p>
+
+                        <p className="num text-xl font-bold text-desk-text">{entered > 0 ? usd(entered) : "Not entered"}</p>
+
+                        {entered > 0 && bench > 0 && (
+
+                          <p className="text-[11px] text-desk-muted">{entered <= bench ? `${usd(bench - entered)} at/below street` : `${usd(entered - bench)} above street`}</p>
+
+                        )}
+
+                      </div>
+
+                    </div>
+
+                  ) : (
+
+                    <p className="text-sm text-desk-muted">Not enough exact used sold comps found — try picking a specific sub-model above.</p>
+
+                  )}
+
+                </div>
+
+              );
+
+            }
+
+
+            if (userRole === "pro" && isVendor) {
+
+              return (
+
+                <div className="panel space-y-2 border-desk-accent/40">
+
+                  <div className="flex items-center justify-between">
+
+                    <span className="text-xs font-semibold uppercase tracking-wide text-desk-accent">NIB Street & Wholesale Benchmark</span>
+
+                    <span className="text-[11px] text-desk-muted">{askLabel}</span>
+
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+
+                    <div className="rounded border border-desk-border bg-desk-panel2 p-2.5">
+
+                      <p className="text-[10px] uppercase text-desk-muted">Lowest MAP</p>
+
+                      <p className="num text-base font-bold text-desk-text">{mapP > 0 ? usd(mapP) : "—"}</p>
+
+                    </div>
+
+                    <div className="rounded border border-desk-border bg-desk-panel2 p-2.5">
+
+                      <p className="text-[10px] uppercase text-desk-muted">MSRP</p>
+
+                      <p className="num text-base font-bold text-desk-text">{msrp > 0 ? usd(msrp) : "—"}</p>
+
+                    </div>
+
+                    <div className="rounded border border-desk-border bg-desk-panel2 p-2.5">
+
+                      <p className="text-[10px] uppercase text-desk-muted">Lowest NIB Ask</p>
+
+                      <p className="num text-base font-bold text-desk-text">{safeLowAsk > 0 ? usd(safeLowAsk) : "—"}</p>
+
+                    </div>
+
+                    <div className="rounded border border-desk-border bg-desk-panel2 p-2.5">
+
+                      <p className="text-[10px] uppercase text-desk-muted">NIB Sold Median</p>
+
+                      <p className="num text-base font-bold text-desk-text">{soldMed > 0 ? `${usd(soldMed)} (${sold!.count})` : "—"}</p>
+
+                    </div>
+
+                  </div>
+
+                </div>
+
+              );
+
+            }
+
+            return null;
+
+          })()}
+
+          {r && (isVendor || sold != null) && userRole!=="user" && (
+
             <AtGlancePanel
               title={title}
               deskMode={userRole==="pro"&&isVendor&&parseMoneyFieldOrZero(form.vendorCost)<=0?{workflow:"used",usedSubtype:"tradein"}:responseDeskMode}

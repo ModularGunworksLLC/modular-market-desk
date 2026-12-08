@@ -308,7 +308,7 @@ export default function BatchPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           url,
-          buyerPremiumPct: Number(defaults.buyerPremiumPct) || 15,
+          buyerPremiumPct: defaults.buyerPremiumPct.trim() === "" ? undefined : Number(defaults.buyerPremiumPct),
           firearmsOnly: true,
         }),
       });
@@ -611,7 +611,7 @@ export default function BatchPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[400px_minmax(0,1fr)]">
-        <section className="panel space-y-3 lg:sticky lg:top-4 lg:self-start">
+        <section className="panel space-y-3 lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-desk-muted">Auction sheet</h2>
             <div className="flex gap-2 text-xs">

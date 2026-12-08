@@ -35,7 +35,7 @@ export default function TradeInBatchPage() {
 
       let d = await r.json(); if (!(d.fmvMedian > 0) && cal.trim()) { const r2 = await fetch("/api/trade-in/estimate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ manufacturer: mfr, model: mdl }) }); d = await r2.json(); }
 
-      save([...items, { id: crypto.randomUUID(), manufacturer: mfr.trim(), model: mdl.trim(), caliber: cal.trim(), serialNumber: sn.trim(), fmvMedian: d.fmvMedian ?? d.estimateP25 ?? 0, offerP25: d.fmvLow ? Math.round(d.fmvLow * 0.78) : (d.estimateP25 ?? 0) }]);
+      save([...items, { id: crypto.randomUUID(), manufacturer: mfr.trim(), model: mdl.trim(), caliber: cal.trim(), serialNumber: sn.trim(), fmvMedian: d.fmvMedian ?? d.estimateP25 ?? 0, offerP25: d.estimateP25 ?? 0 }]);
 
       setMfr(""); setMdl(""); setCal(""); setSn(""); setGbaIds({}); setResetKey((k)=>k+1);
 
@@ -45,7 +45,7 @@ export default function TradeInBatchPage() {
 
   async function lookupUpc(upc: string) {
 
-    const r = await fetch(`/api/upc/lookup?upc=${encodeURIComponent(upc)}`); const d = await r.json();
+    const r = await fetch(`/api/catalogs/lookup?upc=${encodeURIComponent(upc)}`); const d = await r.json();
 
     if (d?.manufacturer) setMfr(d.manufacturer); if (d?.model) setMdl(d.model); if (d?.caliber) setCal(d.caliber);
 

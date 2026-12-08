@@ -49,15 +49,20 @@ export async function searchCatalogItems(params: CatalogSearchParams): Promise<C
   const vendor = (params.vendor ?? "").trim().toLowerCase();
   const category = (params.category ?? "").trim();
   const inStockOnly = Boolean(params.inStockOnly);
+  const digitsPreview = q.replace(/\D/g, "");
+  const isUpcQuery = digitsPreview.length >= 8;
   const groupLimit = Math.min(Math.max(params.limit ?? 40, 1), 100);
-  const rowLimit = Math.min(Math.max(params.rowLimit ?? 400, 50), 1500);
+  const defaultRows = isUpcQuery ? 800 : 400;
+  const rowLimit = Math.min(Math.max(params.rowLimit ?? defaultRows, 50), 1500);
 
-  const clauses: SQL[] = [];
+  const scopeDealerId = params.dealerId ?? "";
+  const clauses: SQL[] = [eq(catalogItems.dealerId, scopeDealerId)];
 
   if (vendor) {
     clauses.push(eq(catalogItems.vendorName, vendor));
   }
-  if (category) {
+  // Exact category hides sibling vendors (Handguns vs Revolver). Skip when searching by UPC.
+  if (category && !isUpcQuery) {
     clauses.push(eq(catalogItems.category, category));
   }
   if (inStockOnly) {
@@ -65,7 +70,7 @@ export async function searchCatalogItems(params: CatalogSearchParams): Promise<C
   }
 
   if (q) {
-    const digits = q.replace(/\D/g, "");
+    const digits = digitsPreview;
     const tokens = q
       .split(/\s+/)
       .map((t) => escapeLike(t.trim()))
@@ -80,7 +85,7 @@ export async function searchCatalogItems(params: CatalogSearchParams): Promise<C
       qClauses.push(like(catalogItems.sku, `%${escapeLike(digits)}%`));
     }
 
-    if (tokens.length > 0) {
+    if (tokens.length > 0 && !isUpcQuery) {
       const perToken = tokens.map((tok) => fieldMatch(`%${tok}%`));
       const andTokens = perToken.length === 1 ? perToken[0]! : and(...perToken)!;
       qClauses.push(andTokens);
@@ -98,8 +103,7 @@ export async function searchCatalogItems(params: CatalogSearchParams): Promise<C
 
   const where = clauses.length === 0 ? undefined : clauses.length === 1 ? clauses[0] : and(...clauses);
 
-  // Empty search with no filters: still allow browsing in-stock via facets hydration —
-  // return no groups until user searches or picks a parts facet / category.
+  // Facets-only hydrate: no groups until the user searches.
   const hasQueryOrFilter = Boolean(q || vendor || category || inStockOnly);
 
   const rows = hasQueryOrFilter
@@ -115,6 +119,8 @@ export async function searchCatalogItems(params: CatalogSearchParams): Promise<C
           category: catalogItems.category,
           description: catalogItems.description,
           dealerPrice: catalogItems.dealerPrice,
+          msrp: catalogItems.msrp,
+          mapPrice: catalogItems.mapPrice,
           salePrice: catalogItems.salePrice,
           onSale: catalogItems.onSale,
           qty: catalogItems.qty,
@@ -137,6 +143,8 @@ export async function searchCatalogItems(params: CatalogSearchParams): Promise<C
     category: r.category,
     description: r.description,
     dealerPrice: Number(r.dealerPrice),
+    msrp: r.msrp != null ? Number(r.msrp) : null,
+    mapPrice: r.mapPrice != null ? Number(r.mapPrice) : null,
     salePrice: r.salePrice != null ? Number(r.salePrice) : null,
     onSale: Boolean(r.onSale),
     qty: r.qty,
@@ -145,13 +153,18 @@ export async function searchCatalogItems(params: CatalogSearchParams): Promise<C
 
   const groups = groupCatalogOffers(inputs, { groupLimit });
 
+  const scopeFilter = eq(catalogItems.dealerId, scopeDealerId);
   const [catRows, vendorRows] = await Promise.all([
     db
       .selectDistinct({ category: catalogItems.category })
       .from(catalogItems)
-      .where(sql`${catalogItems.category} IS NOT NULL AND trim(${catalogItems.category}) != ''`)
+      .where(and(scopeFilter, sql`${catalogItems.category} IS NOT NULL AND trim(${catalogItems.category}) != ''`))
       .limit(200),
-    db.selectDistinct({ vendorName: catalogItems.vendorName }).from(catalogItems).orderBy(catalogItems.vendorName),
+    db
+      .selectDistinct({ vendorName: catalogItems.vendorName })
+      .from(catalogItems)
+      .where(scopeFilter)
+      .orderBy(catalogItems.vendorName),
   ]);
 
   const categories = catRows

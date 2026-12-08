@@ -16,13 +16,36 @@ interface ImportResult {
   };
 }
 
+async function readJsonSafe(res: Response): Promise<Record<string, unknown>> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw new Error(`Unexpected response (${res.status}). Import may still be running on the server.`);
+  }
+}
+
 export function CatalogUploader({ vendors }: { vendors: { value: string; label: string }[] }) {
   const router = useRouter();
   const [vendor, setVendor] = useState(vendors[0]?.value ?? "lipseys");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [statusLine, setStatusLine] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  async function poll(jobId: string): Promise<ImportResult> {
+    for (let i = 0; i < 900; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const res = await fetch(`/api/catalogs/import/status?jobId=${encodeURIComponent(jobId)}`);
+      const payload = await readJsonSafe(res);
+      if (!res.ok) throw new Error(String(payload.error ?? `HTTP ${res.status}`));
+      if (payload.status === "error") throw new Error(String(payload.error ?? "Import failed"));
+      if (payload.status === "done") return payload.result as ImportResult;
+      setStatusLine(`Importing… (${String(payload.status)})`);
+    }
+    throw new Error("Import still running — check back shortly.");
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -34,17 +57,22 @@ export function CatalogUploader({ vendors }: { vendors: { value: string; label: 
     setBusy(true);
     setError(null);
     setResult(null);
+    setStatusLine("Uploading…");
     try {
       const fd = new FormData();
       fd.set("file", file);
       fd.set("vendor", vendor);
       const res = await fetch("/api/catalogs/import", { method: "POST", body: fd });
-      const payload = await res.json();
-      if (!res.ok) throw new Error(payload.error ?? `HTTP ${res.status}`);
-      setResult(payload as ImportResult);
+      const payload = await readJsonSafe(res);
+      if (!res.ok) throw new Error(String(payload.error ?? `HTTP ${res.status}`));
+      const jobId = String(payload.jobId ?? "");
+      const final = jobId ? await poll(jobId) : (payload as unknown as ImportResult);
+      setResult(final);
+      setStatusLine(null);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      setStatusLine(null);
     } finally {
       setBusy(false);
     }
@@ -82,6 +110,7 @@ export function CatalogUploader({ vendors }: { vendors: { value: string; label: 
         {busy ? "Streaming & upserting..." : "Import catalog"}
       </button>
 
+      {statusLine && <p className="text-sm text-desk-muted">{statusLine}</p>}
       {error && <p className="text-sm text-desk-nogo">{error}</p>}
       {result && (
         <div
@@ -99,14 +128,14 @@ export function CatalogUploader({ vendors }: { vendors: { value: string; label: 
           : <span className="num">{result.upserted}</span> upserted,{" "}
           <span className="num">{result.parsed}</span> parsed,{" "}
           <span className="num">{result.skipped}</span> skipped.
-          {result.debug && result.upserted === 0 && (
+          {result.debug && (
             <p className="mt-2 text-xs text-desk-muted">
               Detected <span className="font-mono">{result.debug.detectedDelimiter}</span> delimiter,{" "}
               <span className="num">{result.debug.columnCount}</span> columns.
               {result.debug.missingPriceColumn
-                ? " No price column matched — click Seed / refresh default presets, then re-import."
-                : " Price column mapped but values were empty or unparseable."}
-              {Object.keys(result.debug.resolvedColumns).length > 0 && (
+                ? " No price column matched."
+                : ""}
+              {Object.keys(result.debug.resolvedColumns || {}).length > 0 && (
                 <>
                   {" "}
                   Mapped:{" "}
@@ -120,8 +149,7 @@ export function CatalogUploader({ vendors }: { vendors: { value: string; label: 
         </div>
       )}
       <p className="text-[11px] text-desk-muted">
-        Files stream in and write in 500-row batches (UPSERT on vendor + UPC/SKU), so large multi-MB
-        exports stay within Lightsail memory. Re-importing is safe.
+        Large files import in the background so the browser is not cut off by proxy timeouts.
       </p>
     </form>
   );

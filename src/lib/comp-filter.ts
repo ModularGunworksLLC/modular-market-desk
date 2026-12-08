@@ -66,7 +66,7 @@ const PENNY_OR_JUNK = /\bpenny\b|^\$?0\.0?1\b/i;
 
 /** Title/description signals for parts, mags, optics, receivers — not complete firearms. */
 const NON_FIREARM_TITLE =
-  /\b(receiver|receivers|stripped|barrel only|barrel\s*only|slide only|upper only|lower only|parts? kit|part kit|firing pin|pin safety|scope base|mount adapter|adapter rail|weaver|picatinny rail|\bmag\b|magazines?|holster|grip module|bx-?trigger|trigger kit|conversion kit|stock kit|chassis only|optics?|reflex sight|red dot|mount only|ammo|ammunition|cleaning kit|tool kit|extractor|disconnector|recoil spring|guide rod|mag release|extended mag)\b/i;
+  /\b(receiver|receivers|stripped|barrel only|barrel\s*only|slide only|upper only|lower only|parts? kit|part kit|firing pin|pin safety|scope base|mount adapter|adapter rail|weaver|picatinny rail|\bmag\b|magazines?|holster|grip module|bx-?trigger|trigger kit|conversion kit|stock kit|chassis only|optics?|reflex sight|red dot|mount only|ammo|ammunition|cleaning kit|tool kit|extractor|disconnector|recoil spring|guide rod|mag release|extended mag|compensator|comp only|magwell|backstrap|base pad|baseplate|flashlight|streamlight|surefire|olight|holosun|trijicon|vortex|hard case|range bag|night sights|optic plate|mos plate|adapter plate|empty box|box only|handguard|bolt carrier|bcg|charging handle|pistol brace)\b/i;
 
 const NON_FIREARM_CATEGORY =
   /\b(parts?|accessories|magazine|magazines|optics?|ammo|ammunition|holster|apparel|cleaning|mounts?)\b/i;
@@ -163,6 +163,31 @@ function resolveBuildOptions(options?: string | BuildDecisionStatsOptions): Buil
   if (typeof options === "string") return { category: options };
   return options ?? {};
 }
+
+
+
+export function filterAskingByAnchor(
+
+  rows: AskingCompInput[],
+
+  anchorPrice: number | null | undefined,
+
+  category?: string,
+
+): { rows: AskingCompInput[]; removed: number } {
+
+  const base = filterAskingRows(rows, category);
+
+  if (!anchorPrice || anchorPrice <= 0) return base;
+
+  const minFloor = Math.max(minCompPriceFloor(category), anchorPrice * 0.55);
+
+  const kept = base.rows.filter((r) => r.price >= minFloor);
+
+  return { rows: kept, removed: rows.length - kept.length };
+
+}
+
 
 export function buildDecisionStats(
   soldPrices: number[],

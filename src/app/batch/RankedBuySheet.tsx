@@ -36,6 +36,8 @@ export function RankedBuySheet(props: {
   } = props;
 
   const [selected, setSelected] = useState<number | null>(null);
+  const [detailTop, setDetailTop] = useState(0);
+  const detailRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -152,7 +154,7 @@ export function RankedBuySheet(props: {
                 return (
                   <tr
                     key={r.rowNumber}
-                    onClick={() => setSelected(r.rowNumber)}
+                    onClick={(e) => { setSelected(r.rowNumber); const tRect = tableRef.current?.getBoundingClientRect(); const rRect = e.currentTarget.getBoundingClientRect(); const cardH = detailRef.current?.offsetHeight || 380; const raw = rRect.top - (tRect?.top ?? 0) - 24; const maxTop = (window.innerHeight - (tRect?.top ?? 0)) - cardH - 16; setDetailTop(Math.max(0, Math.round(Math.min(raw, maxTop)))); }}
                     className={`cursor-pointer border-t border-desk-border transition-colors ${
                       isSel
                         ? "bg-desk-accent/15 ring-1 ring-inset ring-desk-accent/50"
@@ -211,7 +213,7 @@ export function RankedBuySheet(props: {
           </p>
         </div>
 
-        <LotDetailPanel row={selectedRow} sellChannel={sellChannel} targetProfit={targetProfit} />
+        <div ref={detailRef} style={{ marginTop: detailTop }} className="self-start transition-all duration-150"><LotDetailPanel row={selectedRow} sellChannel={sellChannel} targetProfit={targetProfit} /></div>
       </div>
 
       {walkList.length > 0 && (

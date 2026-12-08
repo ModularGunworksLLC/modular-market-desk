@@ -112,7 +112,17 @@ export function MarketsDashboard() {
   const [category, setCategory] = useState<MarketsCategoryFilter>("all");
   const [data, setData] = useState<MarketsSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading,setLoading]=useState(true),[pendingTi,setPendingTi]=useState(0),[whTotal,setWhTotal]=useState<number|null>(null);useEffect(()=>{fetch("/api/trade-in/requests").then(r=>r.json()).then(d=>{if(Array.isArray(d?.items))setPendingTi(d.items.filter((i:{status?:string})=>i.status==="submitted").length);}).catch(()=>{});},[]);
+  const [loading,setLoading]=useState(true),[pendingTi,setPendingTi]=useState(0),[whTotal,setWhTotal]=useState<number|null>(null),[isAdmin,setIsAdmin]=useState(false);
+  useEffect(()=>{
+    fetch("/api/auth/status").then(r=>r.json()).then(d=>{
+      const admin = d?.role === "admin";
+      setIsAdmin(Boolean(admin));
+      if (!admin) return;
+      return fetch("/api/trade-in/requests").then(r=>r.json()).then(x=>{
+        if(Array.isArray(x?.items)) setPendingTi(x.items.filter((i:{status?:string})=>i.status==="submitted").length);
+      });
+    }).catch(()=>{});
+  },[]);
 
   useEffect(() => {
     setMounted(true);
@@ -121,9 +131,12 @@ export function MarketsDashboard() {
   const load = useCallback(async (c: MarketsConditionFilter, cat: MarketsCategoryFilter) => {
     setLoading(true);
     setError(null);
+    const ac = new AbortController();
+    const timer = window.setTimeout(() => ac.abort(), 45_000);
     try {
       const res = await fetch(
         `/api/markets/summary?condition=${encodeURIComponent(c)}&category=${encodeURIComponent(cat)}`,
+        { signal: ac.signal },
       );
       const json = (await res.json()) as SummaryResponse;
       if (!res.ok || !json.ok) {
@@ -134,8 +147,10 @@ export function MarketsDashboard() {
       setData(json);
     } catch (err) {
       setData(null);
-      setError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(msg.includes("abort") ? "Markets timed out — try again or narrow the filter." : msg);
     } finally {
+      window.clearTimeout(timer);
       setLoading(false);
     }
   }, []);
@@ -213,7 +228,7 @@ export function MarketsDashboard() {
             {loading && <span className="text-[10px] text-desk-muted">Refreshing…</span>}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <Stat label="Pending Trade-Ins" value={intFmt(pendingTi)} /><Stat label="Warehouse Comps" value={intFmt(cov.soldCompRows)} />
+            {isAdmin && <Stat label="Pending Trade-Ins" value={intFmt(pendingTi)} />}<Stat label="Warehouse Comps" value={intFmt(cov.soldCompRows)} />
             <Stat label="With solds" value={intFmt(cov.leavesWithSolds)} />
             <Stat label="Active 30d" value={intFmt(cov.leavesWith30d)} />
             <Stat label="Active 90d" value={intFmt(cov.leavesWith90d)} />

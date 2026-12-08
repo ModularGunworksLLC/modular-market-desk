@@ -136,6 +136,7 @@ export const catalogItems = sqliteTable(
   "catalog_items",
   {
     id: id(),
+    dealerId: text("dealer_id").notNull().default(""),
     vendorName: text("vendor_name").notNull(),
     dedupeKey: text("dedupe_key").notNull(),
     sku: text("sku"),
@@ -159,7 +160,7 @@ export const catalogItems = sqliteTable(
   },
   (t) => ({
     // UPSERT key + the primary cross-reference lookups.
-    vendorDedupeUx: uniqueIndex("catalog_items_vendor_dedupe_ux").on(t.vendorName, t.dedupeKey),
+    vendorDedupeUx: uniqueIndex("catalog_items_vendor_dedupe_ux").on(t.dealerId, t.vendorName, t.dedupeKey),
     upcIdx: index("catalog_items_upc_idx").on(t.upc),
     modelIdx: index("catalog_items_mfr_model_idx").on(t.manufacturer, t.model),
     skuIdx: index("catalog_items_vendor_sku_idx").on(t.vendorName, t.sku),
@@ -506,7 +507,7 @@ export type MarketSyncRun = typeof marketSyncRuns.$inferSelect;
 /* ----------------------------------------------------------- trade-in portal */
 /* Public customer sell/trade-in intake. Photos live on disk under data/trade-in/. */
 
-export const TRADE_IN_STATUSES = ["submitted", "handled"] as const;
+export const TRADE_IN_STATUSES = ["submitted", "handled", "rejected"] as const;
 export type TradeInStatus = (typeof TRADE_IN_STATUSES)[number];
 
 export const tradeInRequests = sqliteTable(
@@ -522,6 +523,8 @@ export const tradeInRequests = sqliteTable(
     customerEmail: text("customer_email").notNull(),
     customerPhone: text("customer_phone").notNull(),
     notes: text("notes"),
+    rejectionReason: text("rejection_reason"),
+    dealerOffer: real("dealer_offer"),
     /** Customer-facing dual-exit safe ceiling (not raw market P25). */
     estimateP25: real("estimate_p25"),
     estimateSoldCount: integer("estimate_sold_count"),

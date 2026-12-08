@@ -11,7 +11,7 @@ export async function GET() {
 
   const ctx = await getDeskAuthContext({ cookieToken: c.get(DESK_AUTH_COOKIE)?.value, userCookie: c.get(DESK_USER_COOKIE)?.value, authorizationHeader: h.get("authorization") });
 
-  return NextResponse.json({ authRequired: deskAuthEnabled(), authenticated: ctx.ok, role: ctx.role, user: ctx.user });
+  return NextResponse.json({ ok: ctx.ok, authRequired: deskAuthEnabled(), authenticated: ctx.ok, role: ctx.role, user: ctx.user });
 
 }
 

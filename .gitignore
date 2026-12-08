@@ -45,3 +45,12 @@ lpp-*.json
 
 # Local auction scrape dumps (can embed third-party browser API keys)
 scripts/alderfer*
+
+# Scratch / accidental local dumps
+tmp-*.json
+tmp-*.csv
+tmp-*.md
+tmp-*.html
+tmp-carfax/
+: *
+=open*

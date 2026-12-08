@@ -124,7 +124,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     const model = r?.model ? `"${r.model.replace(/"/g, '""')}"` : "";
     const title = `"${l.title.replace(/"/g, '""')}"`;
     const bid = l.currentBid == null ? "" : String(l.currentBid);
-    const bp = l.buyerPremiumPct ?? 15;
+    const bp = l.buyerPremiumPct ?? "";
     const cal = r?.caliber ? `"${r.caliber.replace(/"/g, '""')}"` : "";
     const cat = r?.category || "";
     return `${l.lot},${make},${model},${cal},${cat},${title},${bid},${bp}`;

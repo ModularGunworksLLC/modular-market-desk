@@ -3,13 +3,14 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 
+import Link from "next/link";
 import { FormEvent, Suspense, useState } from "react";
 
 function LoginForm() {
 
   const sp = useSearchParams(), router = useRouter(), next = sp.get("next") || "/";
 
-  const [tab, setTab] = useState<"login" | "request" | "master">(sp.get("master") === "1" ? "master" : "login");
+  const [tab, setTab] = useState<"login" | "request" | "master">(sp.get("master") === "1" ? "master" : sp.get("tab") === "request" ? "request" : "login");
 
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [firstName, setFirstName] = useState(""), [lastName, setLastName] = useState(""), [phone, setPhone] = useState(""), [company, setCompany] = useState(""), [secret, setSecret] = useState("");
 
@@ -32,22 +33,20 @@ function LoginForm() {
 
       if (!res.ok) { setErr(d.error || "Request failed"); return; }
 
-      if (tab === "request") { setMsg("Access requested! Modular Gunworks will review and approve your account."); setTab("login"); return; }
-
-      router.replace(d.role === "user" ? "/evaluate" : (next.startsWith("/") ? next : "/")); router.refresh();
+      const dest = d.role === "user" ? (next.startsWith("/") && next !== "/" ? next : "/evaluate") : (next.startsWith("/") ? next : "/"); window.location.assign(dest); return;
 
     } catch (ex) { setErr(ex instanceof Error ? ex.message : "Error"); } finally { setBusy(false); }
 
   }
 
 
-  return (<main className="mx-auto flex min-h-[75vh] max-w-md flex-col justify-center px-4">
+  return (<main className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center px-4 py-10">
 
-    <h1 className="font-mono text-2xl font-semibold text-desk-text">Modular Gunworks Desk</h1>
+    <h1 className="font-mono text-2xl font-semibold text-desk-text">MGW Market Desk</h1>
 
     {tab !== "master" && (<div className="mt-4 flex gap-1 rounded-md border border-desk-border bg-desk-panel p-1 text-xs">
 
-      {(["login", "request"] as const).map((t) => <button key={t} type="button" onClick={() => { setTab(t); setErr(null); }} className={`flex-1 rounded py-1.5 font-medium ${tab === t ? "bg-desk-accent text-white" : "text-desk-muted"}`}>{t === "login" ? "Sign In" : "Request Access"}</button>)}
+      {(["login", "request"] as const).map((t) => <button key={t} type="button" onClick={() => { setTab(t); setErr(null); }} className={`flex-1 rounded py-1.5 font-medium ${tab === t ? "bg-desk-accent text-white" : "text-desk-muted"}`}>{t === "login" ? "Sign In" : "Create Free Account"}</button>)}
 
     </div>)}
 
@@ -64,6 +63,7 @@ function LoginForm() {
       <button type="submit" disabled={busy} className="w-full rounded bg-desk-accent py-2 text-sm font-semibold text-white">{busy ? "Please wait…" : tab === "request" ? "Submit Request" : "Sign In"}</button>
 
     </form>
+    <div className="mt-4 text-center"><Link href="/" className="text-xs font-semibold text-slate-600 hover:text-[#9E1B1B]">&larr; Back to Home</Link></div>
 
       </main>);
 }

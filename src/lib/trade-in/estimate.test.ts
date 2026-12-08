@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { tradeInOfferFromMarketP25 } from "./estimate";
+import {
+  TRADE_IN_CUSTOMER_MESSAGE,
+  TRADE_IN_TARGET_PROFIT_DEFAULT,
+  tradeInOfferFromMarketP25,
+} from "./offer";
 
 describe("tradeInOfferFromMarketP25", () => {
   it("shows min(Local, GB) max offer at $100 profit for P25 $482", () => {
-    // Matches desk screenshot math with $100 profit instead of $50:
-    // Local net $442.20 → max $342.20; GB net $446.72 → max $346.72 → customer $342.20
     const offer = tradeInOfferFromMarketP25({
       marketP25: 482,
       targetProfit: 100,
@@ -35,7 +37,6 @@ describe("tradeInOfferFromMarketP25", () => {
       buyerPaysOutboundShip: true,
       buyerPaysCardFee: true,
     });
-    // fromProfit 342.20 < fromMargin 384.52 → profit still binds
     expect(offer.customerOffer).toBe(342.2);
   });
 
@@ -51,5 +52,26 @@ describe("tradeInOfferFromMarketP25", () => {
       buyerPaysCardFee: true,
     });
     expect(offer.customerOffer).toBe(0);
+  });
+
+  it("matches Emissary-style P25 $600 at $100 profit (~$450)", () => {
+    const offer = tradeInOfferFromMarketP25({
+      marketP25: 600,
+      targetProfit: TRADE_IN_TARGET_PROFIT_DEFAULT,
+      minMarginPct: 15,
+      salesTaxRate: 0.09,
+      outboundShip: 30,
+      listingUpgrades: 3,
+      buyerPaysOutboundShip: true,
+      buyerPaysCardFee: true,
+    });
+    expect(offer.customerOffer).toBe(450.46);
+  });
+
+  it("customer disclaimer has no em dash", () => {
+    expect(TRADE_IN_CUSTOMER_MESSAGE).toBe(
+      "Soft estimate after typical resale fees, not a binding offer. Final value after in-person inspection.",
+    );
+    expect(TRADE_IN_CUSTOMER_MESSAGE.includes("\u2014")).toBe(false);
   });
 });

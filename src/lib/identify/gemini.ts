@@ -16,7 +16,7 @@ function resolveModel(): string {
   return (
     process.env.GEMINI_APPRAISE_MODEL?.trim() ||
     process.env.GEMINI_MODEL?.trim() ||
-    "gemini-3.8-flash"
+    "gemini-2.5-flash"
   );
 }
 
@@ -74,17 +74,27 @@ export async function identifyWithGemini(req: IdentifyRequest): Promise<Identify
   }
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: "application/json",
-      },
-    }),
-  });
+  let resp: Response;
+  try {
+    resp = await fetch(url, {
+      method: "POST",
+      signal: AbortSignal.timeout(55_000),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: "application/json",
+        },
+      }),
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/abort|timeout/i.test(msg) || (typeof err === "object" && err && "name" in err && /AbortError|TimeoutError/.test(String((err as { name?: string }).name)))) {
+      throw new IdentifyError("Photo scan timed out. Try again with clearer, smaller photos.", 504);
+    }
+    throw err;
+  }
 
   const body = (await resp.json().catch(() => null)) as {
     error?: { message?: string };

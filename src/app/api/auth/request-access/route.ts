@@ -1,7 +1,9 @@
 
 import { NextResponse } from "next/server";
 
-import { requestCustomerAccess } from "@/lib/users-store";
+import { DESK_USER_COOKIE, signUserSession } from "@/lib/desk-auth";
+
+import { recordUserSession, requestCustomerAccess } from "@/lib/users-store";
 
 
 
@@ -19,9 +21,17 @@ export async function POST(req: Request) {
 
   try {
 
-    await requestCustomerAccess({ firstName: b.firstName, lastName: b.lastName, name: b.name, email: b.email, phone: b.phone, company: b.company, password: b.password ?? "" });
+    const user = await requestCustomerAccess({ firstName: b.firstName, lastName: b.lastName, name: b.name, email: b.email, phone: b.phone, company: b.company, password: b.password ?? "" });
 
-    return NextResponse.json({ ok: true });
+    const tok = await signUserSession({ uid: user.id, email: user.email, name: user.name, role: user.role, dealerId: user.dealerId, orgRole: user.orgRole });
+
+    await recordUserSession(tok, user.id, user.role);
+
+    const res = NextResponse.json({ ok: true, role: user.role, user });
+
+    res.cookies.set(DESK_USER_COOKIE, tok, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 1209600 });
+
+    return res;
 
   } catch (e) {
 

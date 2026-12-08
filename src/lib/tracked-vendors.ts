@@ -43,9 +43,15 @@ export function vendorsToRefresh(vendor: string): ApiSyncVendor[] {
   return [raw];
 }
 
+const EXTRA_VENDOR_LABELS: Record<string, string> = {
+  store_catalog: "Store catalog",
+  store: "Store catalog",
+};
+
 export function vendorLabel(name: string): string {
-  const key = name.toLowerCase() as TrackedVendor;
-  return VENDOR_LABELS[key] ?? name;
+  const key = name.toLowerCase();
+  if (key in EXTRA_VENDOR_LABELS) return EXTRA_VENDOR_LABELS[key]!;
+  return VENDOR_LABELS[key as TrackedVendor] ?? name;
 }
 
 export function isTrackedVendor(name: string): boolean {

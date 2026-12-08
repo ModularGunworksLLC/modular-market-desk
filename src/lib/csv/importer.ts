@@ -91,7 +91,7 @@ function slug(...parts: (string | null | undefined)[]): string {
 function rowToItem(
   row: Record<string, string>,
   resolved: Partial<Record<keyof CsvColumnMap, string>>,
-  ctx: { vendorName: string; sourceFile: string; now: Date },
+  ctx: { dealerId?: string; vendorName: string; sourceFile: string; now: Date },
 ): NewCatalogItem | null {
   const cell = (field: keyof CsvColumnMap): string | undefined => {
     const header = resolved[field];
@@ -131,6 +131,7 @@ function rowToItem(
     salePrice != null && salePrice > 0 && salePrice < dealerPrice ? salePrice : dealerPrice;
 
   return {
+    dealerId: ctx.dealerId ?? "",
     vendorName: ctx.vendorName,
     dedupeKey,
     sku,
@@ -169,7 +170,7 @@ async function flush(batch: NewCatalogItem[]): Promise<number> {
     .insert(catalogItems)
     .values(batch)
     .onConflictDoUpdate({
-      target: [catalogItems.vendorName, catalogItems.dedupeKey],
+      target: [catalogItems.dealerId, catalogItems.vendorName, catalogItems.dedupeKey],
       set: {
         sku: sqlExcluded("sku"),
         upc: sqlExcluded("upc"),
@@ -229,7 +230,7 @@ async function streamWithFirstLine(
 
 export async function importCatalogCsv(
   stream: ReadableStream,
-  opts: { vendorName: string; columnMap: CsvColumnMap; delimiter?: string; sourceFile: string },
+  opts: { dealerId?: string; vendorName: string; columnMap: CsvColumnMap; delimiter?: string; sourceFile: string },
 ): Promise<ImportResult> {
   const now = new Date();
   const result: ImportResult = { vendorName: opts.vendorName, parsed: 0, upserted: 0, skipped: 0 };
@@ -262,6 +263,7 @@ export async function importCatalogCsv(
     result.parsed += 1;
 
     const item = rowToItem(record, resolved, {
+      dealerId: opts.dealerId,
       vendorName: opts.vendorName,
       sourceFile: opts.sourceFile,
       now,
@@ -280,7 +282,7 @@ export async function importCatalogCsv(
 
   result.upserted += await flush(batch);
 
-  if (result.parsed > 0 && result.upserted === 0) {
+  {
     const resolvedColumns = resolved ?? {};
     result.debug = {
       detectedDelimiter: delimiter === "\t" ? "tab" : delimiter,

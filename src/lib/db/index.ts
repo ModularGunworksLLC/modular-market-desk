@@ -41,5 +41,7 @@ if (process.env.NODE_ENV !== "production") {
 void client.execute("PRAGMA busy_timeout = 60000");
 void client.execute("PRAGMA journal_mode = WAL");
 
+
+void (async()=>{try{await client.execute("ALTER TABLE catalog_items ADD COLUMN dealer_id TEXT NOT NULL DEFAULT ''")}catch{}try{await client.execute("DROP INDEX IF EXISTS catalog_items_vendor_dedupe_ux");await client.execute("CREATE UNIQUE INDEX IF NOT EXISTS catalog_items_vendor_dedupe_ux ON catalog_items(dealer_id,vendor_name,dedupe_key)")}catch{}})();
 export const db = drizzle(client, { schema });
 export { schema };

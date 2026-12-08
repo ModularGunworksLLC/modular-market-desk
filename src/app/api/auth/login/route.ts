@@ -19,7 +19,7 @@ export async function POST(req: Request): Promise<NextResponse> {
 
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 401 });
 
-    const tok = await signUserSession({ uid: auth.user.id, email: auth.user.email, name: auth.user.name, role: auth.user.role });
+    const tok = await signUserSession({ uid: auth.user.id, email: auth.user.email, name: auth.user.name, role: auth.user.role, dealerId: auth.user.dealerId, orgRole: auth.user.orgRole });
 
     await recordUserSession(tok, auth.user.id, auth.user.role);
 

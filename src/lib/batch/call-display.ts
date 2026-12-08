@@ -16,7 +16,7 @@ export function hasFmv(row: BatchResultRow): boolean {
 export function needsVerifyChrome(row: BatchResultRow): boolean {
   if (row.matchWarnings?.length) return true;
   if (row.newDealerWarning) return true;
-  if (row.divergence === "asks_rich" || row.divergence === "cooling") return true;
+  if (row.divergence === "cooling") return true;
   if (row.soldCount > 0 && row.soldCount < 5) return true;
   const note = (row.matchNote || "").toLowerCase();
   if (note.includes("family") || note.includes("weak") || note.includes("partial")) return true;

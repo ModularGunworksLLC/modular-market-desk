@@ -6,7 +6,7 @@
 import type { WebCompsSummary } from "@/lib/web-comps/types";
 
 /** OA median / hammer at or above this → used-mode GO is withheld (likely wrong leaf). */
-export const IDENTITY_RATIO_NOGO = 4;
+export const IDENTITY_RATIO_NOGO = 8;
 
 export type MatchSuspicion = {
   suspicious: boolean;
@@ -33,7 +33,7 @@ export function assessMatchSuspicion(opts: {
   const warnings: string[] = [];
   const bid = opts.bidOrCost;
   const oa = opts.oaMedian;
-  const highRatio = opts.highRatio ?? 2.5;
+  const highRatio = opts.highRatio ?? 4.5;
   const lowRatio = opts.lowRatio ?? 0.4;
 
   let oaToBidRatio: number | null = null;
@@ -50,11 +50,7 @@ export function assessMatchSuspicion(opts: {
     }
   }
 
-  if (opts.webAgreement === "web_higher") {
-    warnings.push(
-      "Web street asks run above OA solds — treat Max Bid cautiously; money still uses OA",
-    );
-  } else if (opts.webAgreement === "web_lower") {
+  if (opts.webAgreement === "web_lower") {
     warnings.push(
       "Web below OA solds — possible wrong OA leaf or accessories in comps; money still uses OA",
     );
@@ -66,7 +62,7 @@ export function assessMatchSuspicion(opts: {
     opts.webMedian != null &&
     opts.webMedian > 0 &&
     opts.webAgreement != null &&
-    opts.webAgreement !== "agrees"
+    opts.webAgreement === "web_lower"
   ) {
     const spread = Math.abs(opts.webMedian - oa) / oa;
     if (spread >= 0.35) {

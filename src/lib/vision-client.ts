@@ -111,36 +111,17 @@ export async function fileToUploadJpeg(file: File): Promise<File> {
 
 
 export async function fileToVisionBase64(file: File): Promise<{ mimeType: string; dataBase64: string }> {
-
-  const bmp = await createImageBitmap(file);
-
-  const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
-
+  const ready = await fileToUploadJpeg(file);
+  const bmp = await createImageBitmap(ready);
+  const scale = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
   const w = Math.max(1, Math.round(bmp.width * scale));
-
   const h = Math.max(1, Math.round(bmp.height * scale));
-
   const c = document.createElement("canvas");
-
-  c.width = w;
-
-  c.height = h;
-
+  c.width = w; c.height = h;
   const ctx = c.getContext("2d");
-
   if (!ctx) { bmp.close(); throw new Error("Canvas unavailable"); }
-
   ctx.drawImage(bmp, 0, 0, w, h);
-
   bmp.close();
-
-  const dataUrl = c.toDataURL("image/jpeg", 0.82);
-
+  const dataUrl = c.toDataURL("image/jpeg", 0.8);
   return { mimeType: "image/jpeg", dataBase64: dataUrl.split(",")[1] || "" };
-
 }
-
-
-
-
-

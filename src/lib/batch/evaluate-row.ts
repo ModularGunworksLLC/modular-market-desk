@@ -97,9 +97,9 @@ export async function evaluateBatchRow(
     (listingHints.requiredBid != null && listingHints.requiredBid > 0) ||
     (listingHints.incrementAmount != null && listingHints.incrementAmount > 0);
   const nextBid = computeNextBid(row.currentBid ?? null, schedule, listingHints);
-  const buyerPremiumPct = row.buyerPremiumPct ?? defaults.buyerPremiumPct;
+  const buyerPremiumPct = defaults.buyerPremiumPct ?? row.buyerPremiumPct ?? 0;
   const purchaseCardPct = defaults.purchaseCardPct ?? DEAL_DEFAULTS.purchaseCardPct;
-  const inboundShip = row.inboundShip ?? defaults.inboundShip;
+  const inboundShip = defaults.inboundShip ?? row.inboundShip ?? 0;
   const sellChannel = defaults.sellChannel ?? "gunbroker";
 
   const allInAtNext =
@@ -188,7 +188,7 @@ export async function evaluateBatchRow(
     caliber: row.caliber,
     category: row.category,
     lotTitle: row.lotTitle || label,
-    condition: "used",
+    condition: defaults.condition === "any" ? "used" : defaults.condition,
     targetAcquisitionCost: actionHammer,
     inboundShip,
     buyerPremiumPct,

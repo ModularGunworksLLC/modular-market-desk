@@ -22,7 +22,7 @@ import { GbaApiClient } from "@/lib/gba/client";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-const CONCURRENCY = 3;
+const CONCURRENCY = 12;
 
 const batchSchema = z.object({
   rows: z.array(batchRowSchema).min(1).max(500),
@@ -42,13 +42,7 @@ export async function POST(request: Request): Promise<Response> {
   const { rows, defaults } = parsed.data;
   const token = await getMarketToken();
 
-  if (token) {
-    try {
-      await new GbaApiClient(token).dependencies();
-    } catch {
-      // Non-fatal: per-row resolution will report its own status.
-    }
-  }
+  // Skip blocking live dependencies() warmup.
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({

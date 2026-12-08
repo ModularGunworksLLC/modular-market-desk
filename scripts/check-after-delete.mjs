@@ -1,0 +1,10 @@
+import { createClient } from "@libsql/client";
+const db = createClient({ url: "file:/opt/market-desk-v2/data/desk.db" });
+const orgs = await db.execute("SELECT id, name FROM dealer_orgs");
+console.log("orgs", orgs.rows);
+const users = await db.execute("SELECT id, email, name, role, dealer_id, org_role, status FROM users ORDER BY created_at DESC LIMIT 40");
+console.log("users", users.rows.map(u => ({ email: u.email, role: u.role, dealer_id: u.dealer_id, org_role: u.org_role, status: u.status })));
+const cat = await db.execute("SELECT dealer_id, vendor_name, COUNT(*) AS n FROM catalog_items WHERE length(dealer_id) > 0 GROUP BY dealer_id, vendor_name");
+console.log("orphan store catalogs", cat.rows);
+const n = await db.execute("SELECT COUNT(*) AS n FROM catalog_items WHERE dealer_id = 'org_611b8960'");
+console.log("rows for org_611b8960", n.rows[0]);

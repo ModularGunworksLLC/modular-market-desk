@@ -20,6 +20,8 @@ function row(partial: Partial<CatalogOfferInput> & Pick<CatalogOfferInput, "id" 
     category: "Rifle",
     description: "Ruger 10/22 Carbine",
     dealerPrice: 200,
+    msrp: 249,
+    mapPrice: 229,
     salePrice: null,
     onSale: false,
     qty: 5,

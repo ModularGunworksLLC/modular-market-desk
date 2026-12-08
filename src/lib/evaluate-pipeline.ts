@@ -18,7 +18,7 @@ import type { DealInput, EvaluationResult, PriceStats } from "@/lib/arbitrage/ty
 import { canonicalKey } from "@/lib/canonical";
 import { enrichEvaluateIdentity } from "@/lib/catalog-enrich";
 import type { CompIdentityContext } from "@/lib/comp-identity";
-import { filterOutlierPrices, type CompFilterMeta } from "@/lib/comp-filter";
+import { filterOutlierPrices, filterAskingByAnchor, type CompFilterMeta } from "@/lib/comp-filter";
 import { deskModeId, resolveDeskMode, type DeskMode } from "@/lib/desk-mode";
 import { getMarketToken } from "@/lib/connections";
 import { redactSecrets } from "@/lib/vault";
@@ -88,7 +88,7 @@ function resolveQueryCaliber(body: EvaluateRequest, manufacturer: string, model:
 
 export async function runEvaluation(
   body: EvaluateRequest,
-  opts?: { persist?: boolean; token?: string | null },
+  opts?: { persist?: boolean; token?: string | null; dealerId?: string },
 ): Promise<EvaluationOutput> {
   const persist = opts?.persist ?? true;
   const enriched = await enrichEvaluateIdentity(body);
@@ -595,6 +595,7 @@ export async function runEvaluation(
     model: enriched.model,
     caliber: enriched.caliber,
     category: body.category,
+    dealerId: opts?.dealerId,
     targetAcquisitionCost: body.targetAcquisitionCost,
   });
   const floor = wholesale.cheapestInStockFirearm;
@@ -602,6 +603,32 @@ export async function runEvaluation(
     floor != null ? ` · new floor $${floor.toFixed(2)}` : ""
   }`;
   if (wholesale.warning) sourceStatus.wholesaleWarning = wholesale.warning;
+
+  const askAnchor =
+
+    wholesale.lowestMsrp ??
+
+    (sold.count > 0 ? sold.median : null) ??
+
+    wholesale.cheapestInStockFirearm ??
+
+    null;
+
+  if (askingListings.length > 0) {
+
+    const cleanAsk = filterAskingByAnchor(askingListings, askAnchor, body.category);
+
+    if (cleanAsk.removed > 0) {
+
+      askingListings = cleanAsk.rows;
+
+      asking = summarize(askingListings.map((r) => r.price));
+
+    }
+
+  }
+
+
 
   const cheapestInStock = wholesale.firearmMatches
     .filter((m) => m.inStock)

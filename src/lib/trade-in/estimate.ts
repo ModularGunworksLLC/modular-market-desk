@@ -1,133 +1,19 @@
-
 import { DEAL_DEFAULTS } from "@/lib/arbitrage/constants";
-
 import { round2 } from "@/lib/arbitrage/fees";
-
-import { maxBid } from "@/lib/arbitrage/maxBid";
-
-import { routeGunBroker, routeLocalAlabama } from "@/lib/arbitrage/routes";
-
 import { summarize } from "@/lib/arbitrage/stats";
-
 import { filterOutlierPrices } from "@/lib/comp-filter";
-
 import { querySupplementarySoldComps } from "@/lib/historical-warehouse";
-
 import { loadLocalMarket } from "@/lib/oa/local-comps";
-
 import { loadDepsAndResolve } from "@/lib/oa/resolve-local";
+import {
+  TRADE_IN_CUSTOMER_MESSAGE,
+  tradeInOfferFromMarketP25,
+  tradeInTargetProfit,
+} from "@/lib/trade-in/offer";
 
-
+export { TRADE_IN_CUSTOMER_MESSAGE, tradeInOfferFromMarketP25, tradeInTargetProfit } from "@/lib/trade-in/offer";
 
 export const TRADE_IN_MIN_SOLD_COUNT = 5;
-
-
-
-export function tradeInTargetProfit(): number {
-
-  const raw = process.env.TRADE_IN_TARGET_PROFIT;
-
-  if (raw == null || raw.trim() === "") return 50;
-
-  const v = Number(raw);
-
-  return Number.isFinite(v) && v >= 0 ? v : 50;
-
-}
-
-
-
-
-export type TradeInOfferBreakdown = {
-
-  marketP25: number;
-
-  localNet: number;
-
-  gbNet: number;
-
-  localMaxOffer: number;
-
-  gbMaxOffer: number;
-
-  customerOffer: number;
-
-  targetProfit: number;
-
-  minMarginPct: number;
-
-};
-
-
-
-export function tradeInOfferFromMarketP25(params: {
-
-  marketP25: number;
-
-  targetProfit: number;
-
-  minMarginPct: number;
-
-  salesTaxRate: number;
-
-  outboundShip: number;
-
-  listingUpgrades: number;
-
-  buyerPaysOutboundShip?: boolean;
-
-  buyerPaysCardFee?: boolean;
-
-}): TradeInOfferBreakdown {
-
-  const G = Math.max(0, params.marketP25);
-
-  const local = routeLocalAlabama({ sellPrice: G, salesTaxRate: params.salesTaxRate });
-
-  const gb = routeGunBroker({
-
-    sellPrice: G,
-
-    outboundShip: params.outboundShip,
-
-    listingUpgrades: params.listingUpgrades,
-
-    buyerPaysOutboundShip: params.buyerPaysOutboundShip,
-
-    buyerPaysCardFee: params.buyerPaysCardFee,
-
-  });
-
-  const bidParams = { targetProfit: params.targetProfit, minMarginPct: params.minMarginPct, inboundShip: 0, buyerPremiumPct: 0 };
-
-  const localMaxOffer = maxBid({ bestNet: local.net, ...bidParams });
-
-  const gbMaxOffer = maxBid({ bestNet: gb.net, ...bidParams });
-
-  return {
-
-    marketP25: round2(G),
-
-    localNet: local.net,
-
-    gbNet: gb.net,
-
-    localMaxOffer,
-
-    gbMaxOffer,
-
-    customerOffer: round2(Math.min(localMaxOffer, gbMaxOffer)),
-
-    targetProfit: params.targetProfit,
-
-    minMarginPct: params.minMarginPct,
-
-  };
-
-}
-
-
-
 
 export type TradeInEstimateResult = {
 
@@ -165,8 +51,6 @@ export type TradeInEstimateResult = {
 
 };
 
-
-
 function emptyResult(partial: Partial<TradeInEstimateResult> & { message: string }): TradeInEstimateResult {
 
   return {
@@ -183,9 +67,6 @@ function emptyResult(partial: Partial<TradeInEstimateResult> & { message: string
 
 }
 
-
-
-
 export async function estimateTradeInInterest(args: {
 
   manufacturer: string;
@@ -201,8 +82,6 @@ export async function estimateTradeInInterest(args: {
   const model = args.model.trim();
 
   if (!manufacturer || !model) return emptyResult({ message: "Enter make and model." });
-
-
 
   const selection = await loadDepsAndResolve({
 
@@ -222,16 +101,11 @@ export async function estimateTradeInInterest(args: {
 
     : null;
 
-
-
-
   const oaPrices = local && local.sold.count > 0 ? local.soldRows.map((r) => r.price) : [];
 
   const compSources: string[] = oaPrices.length > 0 ? ["outdoor_analytics"] : [];
 
   let blendedStats = local && local.sold.count > 0 ? local.sold : summarize([]);
-
-
 
   if (blendedStats.count < TRADE_IN_MIN_SOLD_COUNT) {
 
@@ -257,9 +131,6 @@ export async function estimateTradeInInterest(args: {
 
   }
 
-
-
-
   const matched = {
 
     matchedManufacturer: selection?.manufacturer ?? manufacturer,
@@ -280,7 +151,7 @@ export async function estimateTradeInInterest(args: {
 
   if (blendedStats.count === 0 || !(blendedStats.p25 > 0)) {
 
-    return emptyResult({ ...matched, message: "No used sold comps yet — submit with photos for manual review." });
+    return emptyResult({ ...matched, message: "No used sold comps yet. Submit with photos for manual review." });
 
   }
 
@@ -290,7 +161,7 @@ export async function estimateTradeInInterest(args: {
 
       ...matched,
 
-      message: `Only ${blendedStats.count} used sold comps — submit with photos for manual review (need ${TRADE_IN_MIN_SOLD_COUNT}+ for an estimate).`,
+      message: `Only ${blendedStats.count} used sold comps. Submit with photos for manual review (need ${TRADE_IN_MIN_SOLD_COUNT}+ for an estimate).`,
 
     });
 
@@ -320,7 +191,7 @@ export async function estimateTradeInInterest(args: {
 
   if (!(offer.customerOffer > 0)) {
 
-    return emptyResult({ ...matched, fmvLow, fmvMedian, fmvHigh, fmvLabel, message: "Market comps found but no safe trade offer after fees and profit floor — submit with photos for manual review." });
+    return emptyResult({ ...matched, fmvLow, fmvMedian, fmvHigh, fmvLabel, message: "Market comps found but no safe trade offer after fees. Submit with photos for manual review." });
 
   }
 
@@ -340,7 +211,7 @@ export async function estimateTradeInInterest(args: {
 
     matchedCaliber: matched.matchedCaliber, oaModelId: matched.oaModelId, oaCaliberId: matched.oaCaliberId,
 
-    message: `Soft estimate after typical resale fees (local tax or GunBroker) and a ${targetProfit} profit floor — not a binding offer. Final value after in-person inspection.`,
+    message: TRADE_IN_CUSTOMER_MESSAGE,
 
   };
 

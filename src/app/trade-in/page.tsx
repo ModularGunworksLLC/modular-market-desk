@@ -13,12 +13,12 @@ const MIN_PHOTOS = 2;
 const MAX_PHOTOS = 6;
 
 const SLOT_LABELS = [
-  "Photo 1 — left / overall *",
-  "Photo 2 — right / serial *",
-  "Photo 3 — optional",
-  "Photo 4 — optional",
-  "Photo 5 — optional",
-  "Photo 6 — optional",
+  "Photo 1 - left / overall *",
+  "Photo 2 - right / serial *",
+  "Photo 3 - optional",
+  "Photo 4 - optional",
+  "Photo 5 - optional",
+  "Photo 6 - optional",
 ];
 
 declare global {
@@ -100,7 +100,7 @@ async function bitmapToJpegFile(file: File, bitmap: ImageBitmap): Promise<File> 
   return new File([blob], `${base}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
 }
 
-/** Always upload JPEG — convert HEIC/HEIF (and other formats) in-browser before submit. */
+/** Always upload JPEG - convert HEIC/HEIF (and other formats) in-browser before submit. */
 async function fileToUploadJpeg(file: File): Promise<File> {
   const type = (file.type || "").toLowerCase();
   if (type === "image/jpeg" || type === "image/jpg") return file;
@@ -154,7 +154,7 @@ async function fileToVisionBase64(file: File): Promise<{ mimeType: string; dataB
 
   const bmp = await createImageBitmap(file);
 
-  const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+  const scale = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
 
   const w = Math.max(1, Math.round(bmp.width * scale));
 
@@ -174,7 +174,7 @@ async function fileToVisionBase64(file: File): Promise<{ mimeType: string; dataB
 
   bmp.close();
 
-  const dataUrl = c.toDataURL("image/jpeg", 0.82);
+  const dataUrl = c.toDataURL("image/jpeg", 0.75);
 
   return { mimeType: "image/jpeg", dataBase64: dataUrl.split(",")[1] || "" };
 
@@ -255,11 +255,16 @@ export default function TradeInPage() {
 
         body: JSON.stringify({ images }),
 
+        signal: AbortSignal.timeout(90_000),
+
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
 
-      if (!res.ok || !data?.ok || !data?.identity) { setAiStatus(data?.error || "Could not auto-detect — enter details below."); return; }
+      if (!res.ok || !data?.ok || !data?.identity) {
+        setAiStatus((data && data.error) || "Could not auto-detect. Enter details below.");
+        return;
+      }
 
       const id = data.identity;
 
@@ -277,9 +282,16 @@ export default function TradeInPage() {
 
       if (extras) setNotes((prev) => prev.trim() || extras);
 
-      setAiStatus(`AI detected: ${[id.manufacturer, fullModel, id.caliber].filter(Boolean).join(" ")} — verify below`);
+      setAiStatus(`AI detected: ${[id.manufacturer, fullModel, id.caliber].filter(Boolean).join(" ")}. Verify below.`);
 
-    } catch { setAiStatus("Photo scan unavailable — enter details below."); } finally { setIdentifying(false); }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (/abort|timeout/i.test(msg) || (err instanceof DOMException && (err.name === "AbortError" || err.name === "TimeoutError"))) {
+        setAiStatus("Photo scan timed out. Enter details below, or try again with smaller photos.");
+      } else {
+        setAiStatus("Photo scan unavailable. Enter details below.");
+      }
+    } finally { setIdentifying(false); }
 
   }, []);
 
@@ -412,7 +424,7 @@ export default function TradeInPage() {
 
     } catch (err) {
 
-      if (!signal?.aborted && !(err instanceof DOMException && err.name === "AbortError")) setEstimate({ ok: false, estimateP25: null, soldCount: 0, label: "", message: "Could not reach estimate — you can still submit." });
+      if (!signal?.aborted && !(err instanceof DOMException && err.name === "AbortError")) setEstimate({ ok: false, estimateP25: null, soldCount: 0, label: "", message: "Could not reach estimate. You can still submit." });
 
     } finally { if (!signal?.aborted) setEstimating(false); }
 
@@ -469,7 +481,7 @@ export default function TradeInPage() {
 
         <p className="mt-3 text-sm text-desk-muted">
 
-          Thanks — Modular Gunworks received your trade-in request{doneId !== "ok" ? <> (<span className="font-mono text-desk-text">{doneId.slice(0, 8)}</span>…)</> : null}. We will contact you after reviewing the photos. Any number shown was a soft estimate only, not a binding offer.
+          Thanks - Modular Gunworks received your trade-in request{doneId !== "ok" ? <> (<span className="font-mono text-desk-text">{doneId.slice(0, 8)}</span>…)</> : null}. We will contact you after reviewing the photos. Any number shown was a soft estimate only, not a binding offer.
 
         </p>
 
@@ -490,7 +502,7 @@ export default function TradeInPage() {
 
       <h1 className="text-2xl font-semibold tracking-tight text-desk-text">Sell or Trade Your Firearm</h1>
 
-      <p className="mt-1 text-sm text-desk-muted">Upload at least 2 photos first — our AI auto-fills your firearm details and shows an instant market & trade-in estimate.</p>
+      <p className="mt-1 text-sm text-desk-muted">Upload at least 2 photos first - our AI auto-fills your firearm details and shows an instant market & trade-in estimate.</p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-6">
 

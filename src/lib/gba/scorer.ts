@@ -270,6 +270,10 @@ export function hasSubModelMismatch(queryModel: string, catalogName: string): bo
 }
 
 export function hasUnmatchedPremiumVariant(queryModel: string, catalogOrTitle: string): boolean {
+  if (/\bmos\b/i.test(catalogOrTitle) && !/\bmos\b/i.test(queryModel)) return true;
+  const qGen = queryModel.match(/\bgen\s*([1-5])\b/i)?.[1];
+  const cGen = catalogOrTitle.match(/\bgen\s*([1-5])\b/i)?.[1];
+  if (qGen && cGen && qGen !== cGen) return true;
   if (!PREMIUM_VARIANT_RE.test(catalogOrTitle)) return false;
   return !PREMIUM_VARIANT_RE.test(queryModel);
 }

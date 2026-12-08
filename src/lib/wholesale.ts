@@ -32,6 +32,7 @@ export interface WholesaleMatch {
   dealerPrice: number; mapPrice: number | null; msrp: number | null;
   inStock: boolean;
   cheaperThanTarget: boolean;
+  isPrivate?: boolean;
   relevanceScore?: number;
   isFirearm?: boolean;
 }
@@ -56,6 +57,7 @@ export async function crossReferenceWholesale(params: {
   model: string;
   caliber?: string;
   category?: string;
+  dealerId?: string;
   targetAcquisitionCost: number;
 }): Promise<WholesaleGrid> {
   const upc = params.upc?.trim().replace(/^#+|#+$/g, "");
@@ -69,14 +71,15 @@ export async function crossReferenceWholesale(params: {
 
   const matchMode: WholesaleGrid["matchMode"] = upc ? "upc" : mpn ? "upc" : "text";
   let rawMatches: WholesaleMatch[] = [];
+  const did = (params.dealerId ?? '').trim();
   if (upc) {
-    rawMatches = await fetchByUpc(upc, params.targetAcquisitionCost, query);
+    rawMatches = await fetchByUpc(upc, params.targetAcquisitionCost, query, did);
   }
   if (rawMatches.length === 0 && mpn) {
-    rawMatches = await fetchByMpn(mpn, params.targetAcquisitionCost, query);
+    rawMatches = await fetchByMpn(mpn, params.targetAcquisitionCost, query, did);
   }
   if (rawMatches.length === 0) {
-    rawMatches = await fetchByText(params, query);
+    rawMatches = await fetchByText({ ...params, dealerId: did }, query);
   }
 
   let firearmMatches = rawMatches.filter((m) => m.isFirearm);
@@ -108,20 +111,20 @@ export async function crossReferenceWholesale(params: {
   };
 }
 
+const scope = (did: string) => did ? or(eq(catalogItems.dealerId, did), eq(catalogItems.dealerId, '')) : eq(catalogItems.dealerId, '');
+
 async function fetchByMpn(
   mpn: string,
   targetAcquisitionCost: number,
   query: WholesaleQuery,
+  dealerId = '',
 ): Promise<WholesaleMatch[]> {
   const normMpn = mpn.toLowerCase().replace(/[^a-z0-9]/g, "");
   const rows = await db
     .select()
     .from(catalogItems)
     .where(
-      or(
-        eq(catalogItems.sku, mpn),
-        eq(sql`lower(regexp_replace(${catalogItems.sku}, '[^a-zA-Z0-9]', '', 'g'))`, normMpn),
-      ),
+      and(scope(dealerId), or(eq(catalogItems.sku, mpn), eq(sql`lower(regexp_replace(${catalogItems.sku}, '[^a-zA-Z0-9]', '', 'g'))`, normMpn))),
     )
     .orderBy(sql`${catalogItems.dealerPrice} ASC`)
     .limit(50);
@@ -134,11 +137,12 @@ async function fetchByUpc(
   upc: string,
   targetAcquisitionCost: number,
   query: WholesaleQuery,
+  dealerId = '',
 ): Promise<WholesaleMatch[]> {
   const rows = await db
     .select()
     .from(catalogItems)
-    .where(eq(catalogItems.upc, upc))
+    .where(and(scope(dealerId), eq(catalogItems.upc, upc)))
     .orderBy(sql`${catalogItems.dealerPrice} ASC`)
     .limit(50);
 
@@ -151,6 +155,7 @@ async function fetchByText(
   params: {
     manufacturer: string;
     model: string;
+    dealerId?: string;
     targetAcquisitionCost: number;
   },
   query: WholesaleQuery,
@@ -162,7 +167,7 @@ async function fetchByText(
     .from(catalogItems)
     .where(
       and(
-        like(catalogItems.manufacturer, `%${mfr}%`),
+        scope((params.dealerId ?? '').trim()), like(catalogItems.manufacturer, `%${mfr}%`),
         or(like(catalogItems.model, `%${mdl}%`), like(catalogItems.description, `%${mdl}%`)),
       ),
     )
@@ -224,7 +229,7 @@ function toMatch(
     productLabel: displayProductLabel(catalog),
     dealerPrice,
     mapPrice: r.mapPrice != null ? Number(r.mapPrice) : null, msrp: r.msrp != null ? Number(r.msrp) : null, inStock: r.inStock,
-    cheaperThanTarget: dealerPrice < targetAcquisitionCost,
+    cheaperThanTarget: dealerPrice < targetAcquisitionCost, isPrivate: Boolean(r.dealerId),
     relevanceScore: score,
     isFirearm,
   };

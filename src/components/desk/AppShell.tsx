@@ -1,37 +1,25 @@
+
 "use client";
 
 import Link from "next/link";
+
 import { usePathname } from "next/navigation";
+
 import { useEffect, useState } from "react";
 
-import {
-  defaultDealerDefaults,
-  loadDealerDefaults,
-  saveDealerDefaults,
-  type DeskDealerDefaults,
-} from "@/lib/desk-defaults";
-
-
-const ADMIN_WS=[{id:"dash",label:"Dashboard",href:"/",tabs:[{href:"/",label:"Dashboard"}]},{id:"eval",label:"Evaluate",href:"/evaluate",tabs:[{href:"/evaluate",label:"Evaluate"}]},{id:"batch",label:"Auction Batch",href:"/batch",tabs:[{href:"/batch",label:"Auction Batch"}]},{id:"tib",label:"Trade-In Batch",href:"/trade-in/batch",tabs:[{href:"/trade-in/batch",label:"Trade-In Batch"}]},{id:"inbox",label:"Trade-In Inbox",href:"/trade-in/inbox",tabs:[{href:"/trade-in/inbox",label:"Trade-In Inbox"},{href:"/trade-in",label:"Public Form"}]},{id:"wh",label:"Data Warehouse",href:"/catalog",tabs:[{href:"/catalog",label:"Catalog & Comps"},{href:"/import",label:"Import & Sync"}]},{id:"users",label:"Users",href:"/admin/users",tabs:[{href:"/admin/users",label:"Users"}]}];const PRO_WS=[{id:"dash",label:"Dashboard",href:"/",tabs:[{href:"/",label:"Dashboard"}]},{id:"eval",label:"Evaluate",href:"/evaluate",tabs:[{href:"/evaluate",label:"Evaluate"}]},{id:"batch",label:"Auction Batch",href:"/batch",tabs:[{href:"/batch",label:"Auction Batch"}]},{id:"tib",label:"Trade-In Batch",href:"/trade-in/batch",tabs:[{href:"/trade-in/batch",label:"Trade-In Batch"}]}];const USER_WS=[{id:"eval",label:"Evaluate",href:"/evaluate",tabs:[{href:"/evaluate",label:"Evaluate"}]},{id:"tib",label:"Trade-In Batch",href:"/trade-in/batch",tabs:[{href:"/trade-in/batch",label:"Trade-In Batch"}]}];const WORKSPACES = [
-
-  { id: "desk", label: "Desk", href: "/", tabs: [{ href: "/", label: "Markets" }, { href: "/evaluate", label: "Evaluate" }] },
-
-  { id: "sourcing", label: "Sourcing", href: "/batch", tabs: [{ href: "/batch", label: "Auction Batch" }, { href: "/deals", label: "Wholesale" }] },
-
-  { id: "tradeins", label: "Trade-Ins", href: "/trade-in/inbox", tabs: [{ href: "/trade-in/inbox", label: "Inbox & Closed Deals" }, { href: "/trade-in", label: "Public Form" }] },
-
-  { id: "warehouse", label: "Data Warehouse", href: "/catalog", tabs: [{ href: "/catalog", label: "Catalog & Comps" }, { href: "/import", label: "Import & Sync" }] },
-
-] as const;
+import { defaultDealerDefaults, loadDealerDefaults, saveDealerDefaults, type DeskDealerDefaults } from "@/lib/desk-defaults";
 
 
 
-function NavLink({ href, label, active }: { href: string; label: string; active: boolean }) {
+const ADMIN_WS = [{ id: "dash", label: "Dashboard", href: "/markets" }, { id: "eval", label: "Valuation Desk", href: "/evaluate" }, { id: "batch", label: "Auction Batch", href: "/batch" }, { id: "tib", label: "Trade-In Batch", href: "/trade-in/batch" }, { id: "inbox", label: "Trade-In Inbox", href: "/trade-in/inbox" }, { id: "wh", label: "Catalog & Sync", href: "/catalog" }, { id: "users", label: "Users", href: "/admin/users" }];
 
-  return <Link href={href} className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition ${active ? "bg-desk-accent/20 text-desk-text" : "text-desk-muted hover:bg-desk-panel2 hover:text-desk-text"}`}>{label}</Link>;
+const PRO_WS = [{ id: "dash", label: "Dashboard", href: "/markets" }, { id: "eval", label: "Valuation Desk", href: "/evaluate" }, { id: "batch", label: "Auction Batch", href: "/batch" }, { id: "tib", label: "Trade-In Batch", href: "/trade-in/batch" }];
 
-}
+const DEALER_ADMIN_WS = [...PRO_WS, { id: "wh", label: "Catalog", href: "/catalog" }, { id: "users", label: "Staff", href: "/admin/users" }];
 
+const DEALER_STAFF_WS = [...PRO_WS, { id: "wh", label: "Catalog", href: "/catalog" }];
+
+const USER_WS = [{ id: "home", label: "Home", href: "/" }, { id: "eval", label: "Valuation Desk", href: "/evaluate" }, { id: "tib", label: "Trade-In Batch", href: "/trade-in/batch" }, { id: "ti", label: "Sell Us Your Firearm", href: "/trade-in" }];
 
 
 
@@ -39,15 +27,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const pathname = usePathname();
 
-  const isLogin = pathname === "/login";
-
-  const isPublicTradeIn = pathname === "/trade-in";
-
   const [open, setOpen] = useState(false);
 
   const [defaults, setDefaults] = useState<DeskDealerDefaults>(defaultDealerDefaults);
 
-  const [savedFlash,setSavedFlash]=useState(false),[role,setRole]=useState<"admin"|"pro"|"user">("admin"),[meName,setMeName]=useState(""),[pendingTi,setPendingTi]=useState(0);useEffect(()=>{fetch("/api/auth/status").then(r=>r.json()).then(d=>{if(d?.user?.name)setMeName(d.user.name);if(d?.role==="user"||d?.role==="pro")setRole(d.role);else{setRole("admin");fetch("/api/trade-in/requests").then(r=>r.json()).then(x=>{if(Array.isArray(x?.items))setPendingTi(x.items.filter((i:{status?:string})=>i.status==="submitted").length);}).catch(()=>{});}}).catch(()=>{});},[pathname]);
+  const [savedFlash, setSavedFlash] = useState(false);
+
+  const [role, setRole] = useState<"admin" | "pro" | "user">("user");
+
+  const [dealerId, setDealerId] = useState("");
+
+  const [orgRole, setOrgRole] = useState<"" | "super_admin" | "dealer_admin" | "dealer_staff">("");
+
+  const [meName, setMeName] = useState("");
+
+  const [pendingTi, setPendingTi] = useState(0);
+
+  const [authReady, setAuthReady] = useState(false);
+
+
+
+  useEffect(() => {
+
+    let cancelled = false;
+    fetch("/api/auth/status").then((r) => r.json()).then((d) => {
+      if (cancelled) return;
+
+      if (d?.user?.name) setMeName(d.user.name); else setMeName("");
+
+      setDealerId(typeof d?.user?.dealerId === "string" ? d.user.dealerId : "");
+      const nextOrg = d?.user?.orgRole;
+      setOrgRole(nextOrg === "super_admin" || nextOrg === "dealer_admin" || nextOrg === "dealer_staff" ? nextOrg : "");
+
+      if (d?.role === "admin" || d?.role === "pro" || d?.role === "user") setRole(d.role);
+
+      if (d?.role === "admin") fetch("/api/trade-in/requests").then((r) => r.json()).then((x) => { if (Array.isArray(x?.items)) setPendingTi(x.items.filter((i: { status?: string }) => i.status === "submitted").length); }).catch(() => {});
+
+    }).catch(() => {}).finally(() => { if (!cancelled) setAuthReady(true); });
+
+    return () => { cancelled = true; };
+
+  }, [pathname]);
+
+
 
   useEffect(() => { setDefaults(loadDealerDefaults()); }, []);
 
@@ -61,293 +83,191 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   }
 
-  if (isLogin || isPublicTradeIn) return <>{children}</>;
-
-  const navList=role==="user"?USER_WS:role==="pro"?PRO_WS:ADMIN_WS;const activeWs=navList.find((w) => w.tabs.some((t) => (t.href === "/" ? pathname === "/" : pathname.startsWith(t.href)))) ?? navList[0];
 
 
+  const wsList =
+    role === "admin"
+      ? ADMIN_WS
+      : orgRole === "dealer_admin"
+        ? DEALER_ADMIN_WS
+        : dealerId
+          ? DEALER_STAFF_WS
+          : role === "pro"
+            ? PRO_WS
+            : USER_WS;
+
+
+
+  const isStorefront = authReady && !meName;
   return (
 
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-[#F6F7F9] text-slate-900 mgw-public-theme">
 
-      <header className="sticky top-0 z-40 border-b border-desk-border bg-desk-bg/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 shadow-md">
 
-        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+        <div className="pt-5 text-white" style={{ background: "linear-gradient(135deg, rgba(24,26,27,0.15) 0%, rgba(24,26,27,0.05) 100%), url('/Header-flagV2.png') center top/cover no-repeat" }}>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="relative mx-auto flex max-w-[1400px] items-center justify-center px-6 py-4">
 
-            <Link href="/" className="text-sm font-semibold tracking-tight text-desk-text">Gun Value Desk</Link>
+            <Link href="/" className="left-6 flex flex-col items-center gap-1 transition hover:scale-105 sm:absolute">
 
-            <nav className="flex flex-wrap items-center gap-1">
+              <img src="/modular-gunworks-llc.png" alt="Modular Gunworks Logo" className="h-[68px] w-auto rounded-lg bg-white/95 p-1.5 shadow-md" />
 
-              {navList.map((ws)=><NavLink key={ws.id} href={ws.href} label={ws.id==="inbox"&&pendingTi>0?`${ws.label} (${pendingTi})`:ws.label} active={ws.id===activeWs?.id}/>)}
+              <span className="text-[11px] font-bold tracking-widest text-white drop-shadow">HOME</span>
 
-            </nav>
+            </Link>
+
+            <p className="text-center text-2xl font-black uppercase tracking-[2px] text-white sm:text-[2rem]" style={{ textShadow: "0 0 1px rgba(0,0,0,0.9), 0 1px 2px rgba(0,0,0,0.85), 0 2px 14px rgba(0,0,0,0.55)" }}>MODULAR GUNWORKS LLC</p>
+
+            <div className="right-6 flex items-center gap-2 sm:absolute">
+
+              {!authReady ? (
+                <span className="rounded border border-white/20 bg-black/30 px-3 py-1.5 text-xs font-bold text-white/70">…</span>
+              ) : isStorefront ? (
+
+                <>
+
+                  <Link href="/pricing" className="rounded border border-white/40 bg-black/45 px-3 py-1.5 text-xs font-bold text-white hover:bg-black/65">Plans</Link>
+
+                  <a href="https://modulargunworks.com" target="_blank" rel="noopener noreferrer" className="rounded border border-white/40 bg-black/45 px-3 py-1.5 text-xs font-bold text-white hover:bg-black/65">Shop Store</a>
+
+                  <Link href="/login" className="rounded bg-[#9E1B1B] px-3.5 py-1.5 text-xs font-bold text-white shadow hover:bg-[#b52222]">Sign In / Join</Link>
+
+                </>
+
+              ) : (
+
+                <>
+
+                  <Link href="/pricing" className="rounded border border-white/30 bg-black/55 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-black/75">Plans</Link>
+
+                  <Link href="/profile" className="flex items-center gap-1.5 rounded border border-white/30 bg-black/55 px-3 py-1.5 text-xs font-bold text-white hover:bg-black/75">
+
+                    <span>{meName}</span>
+
+                    <span className="rounded bg-[#9E1B1B] px-1.5 py-0.5 text-[10px] uppercase">{role === "admin" ? "Admin" : dealerId ? "Dealer Shop Pro" : role === "pro" ? "Individual Pro" : "Free"}</span>
+
+                  </Link>
+
+                  {role === "admin" && <button type="button" onClick={() => setOpen(true)} className="rounded border border-white/30 bg-black/55 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-black/75">Settings</button>}
+
+                  <button type="button" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/"; }} className="rounded border border-white/30 bg-black/55 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-black/75">Sign Out</button>
+
+                </>
+
+              )}
+
+            </div>
 
           </div>
 
-          <div className="flex items-center gap-2"><Link href="/profile" className="flex items-center gap-1.5 rounded-md border border-desk-border bg-desk-panel2 px-2.5 py-1.5 text-xs text-desk-text hover:border-desk-accent"><span>{meName||"Account"}</span><span className="rounded bg-desk-bg px-1.5 py-0.5 text-[10px] font-medium uppercase text-desk-muted">{role==="admin"?"Admin":role==="pro"?"Pro":"Free"}</span>{role==="user"&&<span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">Upgrade</span>}</Link>{role==="admin"&&<button type="button" onClick={()=>setOpen(true)} className="rounded-md border border-desk-border bg-desk-panel2 px-3 py-1.5 text-xs font-medium text-desk-text hover:border-desk-accent">Settings</button>}<button type="button" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});window.location.href="/login";}} className="rounded-md border border-desk-border px-2.5 py-1.5 text-xs text-desk-muted hover:text-desk-text">Sign Out</button></div>
+          <div className="px-4 pb-3 pt-1 text-center">
 
-        </div>
+            <p className="text-sm font-semibold text-white/95 drop-shadow">{dealerId ? "Dealer Shop Pro · Valuation · Catalog · Auction tools" : "Licensed FFL · Gun Value Desk & Trade-In Valuations · Huntsville, Alabama"}</p>
 
-        <div className="border-t border-desk-border/60 bg-desk-panel/60">
+            {!dealerId && (
+            <div className="mt-1 flex flex-wrap justify-center gap-5 text-sm font-semibold text-white drop-shadow">
 
-          <div className="mx-auto flex max-w-[1800px] items-center gap-1 px-4 py-1.5">
+              <a href="https://www.modulargunworks.com/ffl-transfers/" target="_blank" rel="noopener noreferrer" className="hover:text-yellow-300">FFL transfers</a>
 
-            {(activeWs?.tabs??[]).map((tab) => {
+              <a href="https://modulargunworks.com" target="_blank" rel="noopener noreferrer" className="hover:text-yellow-300">Services</a>
 
-              const isTabActive = tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
+              <a href="https://modulargunworks.com" target="_blank" rel="noopener noreferrer" className="hover:text-yellow-300">Contact & hours</a>
 
-              return <Link key={tab.href} href={tab.href} className={`rounded px-2.5 py-1 text-[11px] font-medium transition ${isTabActive ? "bg-desk-panel2 text-desk-text ring-1 ring-desk-border" : "text-desk-muted hover:text-desk-text"}`}>{tab.label}</Link>;
-
-            })}
+            </div>
+            )}
 
           </div>
 
         </div>
+
+        <nav className="bg-[#181a1b] text-white">
+
+          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-center gap-6 px-4 py-2.5 text-xs font-bold tracking-wide">
+
+            {!authReady ? null : isStorefront ? (
+
+              <>
+
+                <Link href="/" className={pathname === "/" ? "text-yellow-300" : "hover:text-yellow-300"}>Home</Link>
+
+                <Link href="/evaluate" className={pathname.startsWith("/evaluate") ? "text-yellow-300" : "hover:text-yellow-300"}>Valuation Desk</Link>
+
+                <Link href="/pricing" className={pathname.startsWith("/pricing") ? "text-yellow-300" : "hover:text-yellow-300"}>Plans</Link>
+
+                <Link href="/trade-in" className={pathname.startsWith("/trade-in") ? "text-yellow-300" : "hover:text-yellow-300"}>Sell Us Your Firearm</Link>
+
+              </>
+
+            ) : (
+
+              wsList.map((ws) => (
+
+                <Link key={ws.id} href={ws.href} className={(ws.href === "/" ? pathname === "/" : pathname.startsWith(ws.href)) ? "text-yellow-300" : "hover:text-yellow-300"}>
+
+                  {ws.id === "inbox" && pendingTi > 0 ? `${ws.label} (${pendingTi})` : ws.label}
+
+                </Link>
+
+              ))
+
+            )}
+
+            {!dealerId && (
+              <>
+            <a href="https://modulargunworks.com" target="_blank" rel="noopener noreferrer" className="hover:text-yellow-300">Online Catalog</a>
+
+            <a href="https://www.modulargunworks.com/ffl-transfers/" target="_blank" rel="noopener noreferrer" className="hover:text-yellow-300">FFL Transfers</a>
+              </>
+            )}
+
+          </div>
+
+        </nav>
+
+        <div className="bg-[#9E1B1B] px-4 py-1.5 text-center text-xs font-bold tracking-wide text-white">★ Veteran Owned &bull; Huntsville, AL &bull; Professional Service</div>
 
       </header>
 
       {children}
 
       {open && (
+
         <div className="fixed inset-0 z-50 flex justify-end">
-          <button
-            type="button"
-            className="absolute inset-0 bg-black/50"
-            aria-label="Close settings"
-            onClick={() => setOpen(false)}
-          />
-          <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-desk-border bg-desk-panel shadow-xl">
-            <div className="flex items-center justify-between border-b border-desk-border px-4 py-3">
-              <div>
-                <h2 className="text-sm font-semibold text-desk-text">Dealer defaults</h2>
-                <p className="text-[11px] text-desk-muted">Applied to new Evaluate sessions.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded-md px-2 py-1 text-xs text-desk-muted hover:text-desk-text"
-              >
-                Close
-              </button>
+
+          <button type="button" className="absolute inset-0 bg-black/50" aria-label="Close settings" onClick={() => setOpen(false)} />
+
+          <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white p-4 text-slate-900 shadow-xl">
+
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+
+              <div><h2 className="text-sm font-bold">Dealer Defaults</h2><p className="text-xs text-slate-500">Applied to new Evaluate sessions.</p></div>
+
+              <button type="button" onClick={() => setOpen(false)} className="rounded px-2 py-1 text-xs text-slate-500 hover:text-slate-900">Close</button>
+
             </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-4">
-              <div>
-                <label className="field-label">Legacy API preference (tie-break)</label>
-                <p className="mb-1 text-[11px] text-desk-muted">
-                  Evaluate always shows Local + GunBroker. This only sets which channel fills older single-field APIs.
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => persist({ ...defaults, sellChannel: "local" })}
-                    className={`rounded-md border px-3 py-2 text-xs ${
-                      defaults.sellChannel === "local"
-                        ? "border-desk-accent bg-desk-accent/15 text-desk-text"
-                        : "border-desk-border text-desk-muted"
-                    }`}
-                  >
-                    Prefer Local
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => persist({ ...defaults, sellChannel: "gunbroker" })}
-                    className={`rounded-md border px-3 py-2 text-xs ${
-                      defaults.sellChannel === "gunbroker"
-                        ? "border-desk-accent bg-desk-accent/15 text-desk-text"
-                        : "border-desk-border text-desk-muted"
-                    }`}
-                  >
-                    Prefer GunBroker
-                  </button>
-                </div>
-              </div>
+            <div className="mt-4 space-y-3 text-xs">
 
-              <div>
-                <label className="field-label">Min profit ($)</label>
-                <input
-                  className="field-input"
-                  value={defaults.targetProfit}
-                  onChange={(e) => setDefaults((d) => ({ ...d, targetProfit: e.target.value }))}
-                  onBlur={() => persist(defaults)}
-                />
-              </div>
+              <label className="block">Buyer Premium (%)<input type="number" step="0.5" value={defaults.buyerPremiumPct} onChange={(e) => persist({ ...defaults, buyerPremiumPct: e.target.value })} className="field-input mt-1" /></label>
 
-              <div>
-                <label className="field-label">Min margin %</label>
-                <input
-                  className="field-input"
-                  value={defaults.minMarginPct}
-                  onChange={(e) => setDefaults((d) => ({ ...d, minMarginPct: e.target.value }))}
-                  onBlur={() => persist(defaults)}
-                />
-              </div>
+              <label className="block">Inbound Shipping ($)<input type="number" step="1" value={defaults.outboundShip} onChange={(e) => persist({ ...defaults, outboundShip: e.target.value })} className="field-input mt-1" /></label>
 
-              <div>
-                <label className="field-label">Local sales tax %</label>
-                <input
-                  className="field-input"
-                  value={defaults.salesTaxPct}
-                  onChange={(e) => setDefaults((d) => ({ ...d, salesTaxPct: e.target.value }))}
-                  onBlur={() => persist(defaults)}
-                />
-              </div>
+              <label className="block">Target Net Profit ($)<input type="number" step="5" value={defaults.targetProfit} onChange={(e) => persist({ ...defaults, targetProfit: e.target.value })} className="field-input mt-1" /></label>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="field-label">GB outbound ship ($)</label>
-                  <input
-                    className="field-input"
-                    value={defaults.outboundShip}
-                    onChange={(e) => setDefaults((d) => ({ ...d, outboundShip: e.target.value }))}
-                    onBlur={() => persist(defaults)}
-                  />
-                </div>
-                <div>
-                  <label className="field-label">GB listing fees ($)</label>
-                  <input
-                    className="field-input"
-                    value={defaults.listingUpgrades}
-                    onChange={(e) => setDefaults((d) => ({ ...d, listingUpgrades: e.target.value }))}
-                    onBlur={() => persist(defaults)}
-                  />
-                </div>
-              </div>
+              {savedFlash && <p className="font-semibold text-emerald-600">Saved.</p>}
 
-              <div>
-                <label className="field-label">Default buyer&apos;s premium %</label>
-                <input
-                  className="field-input"
-                  value={defaults.buyerPremiumPct}
-                  onChange={(e) => setDefaults((d) => ({ ...d, buyerPremiumPct: e.target.value }))}
-                  onBlur={() => persist(defaults)}
-                />
-              </div>
-
-              <div>
-                <label className="field-label">Purchase card % (auction)</label>
-                <p className="mb-1 text-[11px] text-desk-muted">
-                  Card fee on hammer + premium when you pay the auction house. Default 3%. Set 0 for cash.
-                </p>
-                <input
-                  className="field-input"
-                  value={defaults.purchaseCardPct}
-                  onChange={(e) => setDefaults((d) => ({ ...d, purchaseCardPct: e.target.value }))}
-                  onBlur={() => persist(defaults)}
-                />
-              </div>
-
-              <div>
-                <label className="field-label">Auction bid increments (fallback)</label>
-                <p className="mb-2 text-[11px] text-desk-muted">
-                  Used when a batch CSV has no listing next-bid. Auction URL ingest prefers HiBid{" "}
-                  <span className="text-desk-text">required bid</span> from the listing.
-                </p>
-                <div className="space-y-2 rounded-md border border-desk-border bg-desk-panel2 p-2">
-                  <div className="grid grid-cols-[1fr_1fr_auto] gap-2 text-[10px] uppercase text-desk-muted">
-                    <span>Current bid under ($)</span>
-                    <span>Raise by ($)</span>
-                    <span />
-                  </div>
-                  {defaults.bidIncrements.map((band, idx) => (
-                    <div key={idx} className="grid grid-cols-[1fr_1fr_auto] gap-2">
-                      <input
-                        className="field-input py-1.5 text-sm"
-                        inputMode="decimal"
-                        value={String(band.upTo)}
-                        onChange={(e) => {
-                          const upTo = Number(e.target.value);
-                          setDefaults((d) => {
-                            const bidIncrements = d.bidIncrements.map((b, i) =>
-                              i === idx ? { ...b, upTo: Number.isFinite(upTo) ? upTo : b.upTo } : b,
-                            );
-                            const next = { ...d, bidIncrements };
-                            saveDealerDefaults(next);
-                            window.dispatchEvent(new CustomEvent("desk-defaults-changed", { detail: next }));
-                            return next;
-                          });
-                        }}
-                      />
-                      <input
-                        className="field-input py-1.5 text-sm"
-                        inputMode="decimal"
-                        value={String(band.increment)}
-                        onChange={(e) => {
-                          const increment = Number(e.target.value);
-                          setDefaults((d) => {
-                            const bidIncrements = d.bidIncrements.map((b, i) =>
-                              i === idx
-                                ? { ...b, increment: Number.isFinite(increment) ? increment : b.increment }
-                                : b,
-                            );
-                            const next = { ...d, bidIncrements };
-                            saveDealerDefaults(next);
-                            window.dispatchEvent(new CustomEvent("desk-defaults-changed", { detail: next }));
-                            return next;
-                          });
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="rounded-md px-2 text-xs text-desk-muted hover:text-desk-nogo"
-                        disabled={defaults.bidIncrements.length <= 1}
-                        onClick={() => {
-                          const bidIncrements = defaults.bidIncrements.filter((_, i) => i !== idx);
-                          persist({ ...defaults, bidIncrements });
-                        }}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    className="text-xs text-desk-accent hover:underline"
-                    onClick={() => {
-                      const last = defaults.bidIncrements[defaults.bidIncrements.length - 1];
-                      persist({
-                        ...defaults,
-                        bidIncrements: [
-                          ...defaults.bidIncrements,
-                          {
-                            upTo: (last?.upTo ?? 1000) * 2,
-                            increment: (last?.increment ?? 25) * 2,
-                          },
-                        ],
-                      });
-                    }}
-                  >
-                    + Add band
-                  </button>
-                </div>
-              </div>
-
-              <label className="flex items-start gap-2 text-xs text-desk-text">
-                <input
-                  type="checkbox"
-                  className="mt-0.5"
-                  checked={defaults.buyerPaysOutboundShip}
-                  onChange={(e) => persist({ ...defaults, buyerPaysOutboundShip: e.target.checked })}
-                />
-                <span>Buyer pays outbound shipping (default)</span>
-              </label>
-              <label className="flex items-start gap-2 text-xs text-desk-text">
-                <input
-                  type="checkbox"
-                  className="mt-0.5"
-                  checked={defaults.buyerPaysCardFee}
-                  onChange={(e) => persist({ ...defaults, buyerPaysCardFee: e.target.checked })}
-                />
-                <span>Buyer pays card / CC fees (default)</span>
-              </label>
-
-              {savedFlash && <p className="text-xs text-desk-go">Saved.</p>}
             </div>
+
           </aside>
+
         </div>
+
       )}
+
     </div>
+
   );
+
 }
+

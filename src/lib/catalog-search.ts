@@ -14,6 +14,8 @@ export type CatalogOfferInput = {
   category: string | null;
   description: string | null;
   dealerPrice: number;
+  msrp: number | null;
+  mapPrice: number | null;
   salePrice: number | null;
   onSale: boolean;
   qty: number | null;
@@ -126,6 +128,11 @@ export type CatalogSearchParams = {
   limit?: number;
   /** Max raw rows pulled before grouping. */
   rowLimit?: number;
+  /**
+   * Scope to a store catalog (`dealer_id`) or the platform wholesale master (`""`).
+   * Always applied by the search query layer.
+   */
+  dealerId?: string;
 };
 
 /** Parse URL search params for the catalog search route (pure / testable). */
